@@ -14,7 +14,7 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "zustand": "5.0.0",
-    "motion": "11.11.7",
+    "motion": "^11.11.0",
     "lucide-react": "0.453.0",
     "@hookform/resolvers": "3.9.1",
     "react-hook-form": "7.53.1",
