@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Image from 'next/image'
-import { useRouter } from 'next/navigation'
+import { useRouter, notFound } from 'next/navigation'
 import {
   ShoppingCart,
   Heart,
@@ -27,7 +27,7 @@ import { getProductDetailProfile } from '@/lib/productDetails'
 import { formatCurrency } from '@/lib/utils'
 import { useCartStore } from '@/store/useCartStore'
 import { useWishlistStore } from '@/store/useWishlistStore'
-import { useGarageStore } from '@/store/useGarageStore'
+import { useGarageStore, getPrimaryBikeFromList } from '@/store/useGarageStore'
 import { useSearchStore } from '@/store/useSearchStore'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
@@ -50,12 +50,18 @@ const SECTION_TABS = [
 
 export default function ProductDetailPage({ params }: { params: { slug: string } }) {
   const router = useRouter()
-  const product = PRODUCTS.find((p) => p.id === params.slug) || PRODUCTS[0]
+  const matchedProduct = PRODUCTS.find((p) => p.id === params.slug)
+  if (!matchedProduct) {
+    notFound()
+  }
+  const product = matchedProduct
   const profile = getProductDetailProfile(product)
 
   const addItem = useCartStore((s) => s.addItem)
-  const { toggleWishlist, isWishlisted } = useWishlistStore()
-  const primaryBike = useGarageStore((s) => s.getPrimaryBike())
+  const productIds = useWishlistStore((s) => s.productIds)
+  const toggleWishlist = useWishlistStore((s) => s.toggleWishlist)
+  const bikes = useGarageStore((s) => s.bikes)
+  const primaryBike = getPrimaryBikeFromList(bikes)
   const addRecentlyViewed = useSearchStore((s) => s.addRecentlyViewed)
 
   const [selectedImage, setSelectedImage] = useState(0)
@@ -67,6 +73,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
   // Interactive Vehicle Compatibility Checker state
   const [checkBrandId, setCheckBrandId] = useState(primaryBike?.brandId || '')
   const [checkModelId, setCheckModelId] = useState(primaryBike?.modelId || '')
+  const checkerDirtyRef = useRef(false)
 
   // Comparison & Assistant state
   const [compareIds, setCompareIds] = useState<string[]>([product.id])
@@ -77,7 +84,14 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
     addRecentlyViewed(product.id)
   }, [product.id, addRecentlyViewed])
 
-  const wishlisted = isWishlisted(product.id)
+  useEffect(() => {
+    if (!checkerDirtyRef.current && primaryBike) {
+      setCheckBrandId(primaryBike.brandId)
+      setCheckModelId(primaryBike.modelId)
+    }
+  }, [primaryBike])
+
+  const wishlisted = productIds.includes(product.id)
   const related = PRODUCTS.filter((p) => p.categoryId === product.categoryId && p.id !== product.id).slice(0, 4)
   const reviews = MOCK_REVIEWS.filter((r) => r.productId === product.id)
 
@@ -94,11 +108,11 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
 
   const handlePinCheck = (e: React.FormEvent) => {
     e.preventDefault()
-    if (pincode.length !== 6) {
+    if (!/^\d{6}$/.test(pincode.trim())) {
       setPinStatus('Please enter a valid 6-digit Indian PIN code.')
       return
     }
-    setPinStatus(`Delivery available to ${pincode} within 2–3 days · Cash on Delivery eligible`)
+    setPinStatus(`Delivery available to ${pincode.trim()} within 2–3 days · Cash on Delivery eligible`)
   }
 
   const handleBuyNow = () => {
@@ -156,7 +170,13 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
                         selectedImage === idx ? 'border-primary' : 'border-border'
                       }`}
                     >
-                      <Image src={img} alt={`${product.name} view ${idx + 1}`} fill className="object-cover" />
+                      <Image
+                        src={img}
+                        alt={`${product.name} view ${idx + 1}`}
+                        fill
+                        sizes="56px"
+                        className="object-cover"
+                      />
                     </button>
                   ))}
                 </div>
@@ -165,6 +185,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
                     src={product.images[selectedImage] || product.images[0]}
                     alt={product.name}
                     fill
+                    sizes="(max-width: 1024px) 100vw, 33vw"
                     priority
                     className="object-cover"
                   />
@@ -212,6 +233,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
                   aria-label="Bike brand"
                   value={checkBrandId}
                   onChange={(e) => {
+                    checkerDirtyRef.current = true
                     setCheckBrandId(e.target.value)
                     setCheckModelId('')
                   }}
@@ -226,7 +248,10 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
                   aria-label="Bike model"
                   value={checkModelId}
                   disabled={!selectedBrand}
-                  onChange={(e) => setCheckModelId(e.target.value)}
+                  onChange={(e) => {
+                    checkerDirtyRef.current = true
+                    setCheckModelId(e.target.value)
+                  }}
                   className="input py-2 text-xs disabled:opacity-50"
                 >
                   <option value="">Select Model</option>
@@ -357,7 +382,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
 
         {/* STICKY SECTION NAVIGATION */}
         <div className="sticky top-[56px] z-20 mt-10 -mx-4 border-y border-border bg-light-white/95 px-4 py-2.5 backdrop-blur-sm md:mx-0 md:rounded-card">
-          <div className="flex gap-2 overflow-x-auto no-scrollbar">
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide">
             {SECTION_TABS.map((t) => (
               <a
                 key={t.id}
@@ -633,6 +658,7 @@ export default function ProductDetailPage({ params }: { params: { slug: string }
               src={product.images[selectedImage] || product.images[0]}
               alt={product.name}
               fill
+              sizes="(max-width: 1024px) 100vw, 896px"
               className="object-contain"
             />
           </div>

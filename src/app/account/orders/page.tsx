@@ -114,6 +114,7 @@ export default function OrdersPage() {
                               src={firstItem.productImage}
                               alt={firstItem.productName}
                               fill
+                              sizes="64px"
                               className="object-cover"
                             />
                           ) : (

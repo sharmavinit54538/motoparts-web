@@ -2,6 +2,12 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { SavedBike } from '@/types'
 
+/** Returns the primary motorcycle from a saved bikes list, falling back to the first bike. */
+export function getPrimaryBikeFromList(bikes: SavedBike[]): SavedBike | undefined {
+  if (!Array.isArray(bikes) || bikes.length === 0) return undefined
+  return bikes.find((b) => b.isPrimary) || bikes[0]
+}
+
 interface GarageState {
   bikes: SavedBike[]
   addBike: (bike: Omit<SavedBike, 'id' | 'userId' | 'addedAt'>) => void
@@ -61,8 +67,18 @@ export const useGarageStore = create<GarageState>()(
           bikes: state.bikes.map((b) => ({ ...b, isPrimary: b.id === id })),
         })),
 
-      getPrimaryBike: () => get().bikes.find((b) => b.isPrimary) || get().bikes[0],
+      getPrimaryBike: () => getPrimaryBikeFromList(get().bikes),
     }),
-    { name: 'motoparts-garage' }
+    {
+      name: 'motoparts-garage',
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<GarageState>) || {}
+        return {
+          ...current,
+          ...p,
+          bikes: Array.isArray(p.bikes) ? p.bikes : current.bikes,
+        }
+      },
+    }
   )
 )

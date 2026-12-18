@@ -18,11 +18,12 @@ interface QuickViewModalProps {
 
 export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
   const addItem = useCartStore((s) => s.addItem)
-  const { toggleWishlist, isWishlisted } = useWishlistStore()
+  const productIds = useWishlistStore((s) => s.productIds)
+  const toggleWishlist = useWishlistStore((s) => s.toggleWishlist)
 
   if (!product) return null
 
-  const wishlisted = isWishlisted(product.id)
+  const wishlisted = productIds.includes(product.id)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-dark/70 p-4 backdrop-blur-sm">
@@ -42,6 +43,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
               src={product.images[0]}
               alt={product.name}
               fill
+              sizes="(max-width: 768px) 100vw, 336px"
               className="object-cover"
             />
           </div>

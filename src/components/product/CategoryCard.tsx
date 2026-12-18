@@ -3,17 +3,10 @@ import Image from 'next/image'
 import { ArrowRight } from 'lucide-react'
 import { Category } from '@/types'
 import { PRODUCTS } from '@/data/products'
+import { matchesCategory } from '@/lib/catalog'
 
 export function CategoryCard({ category }: { category: Category }) {
-  const actualCount = PRODUCTS.filter((p) => {
-    if (category.id === 'genuine-oem') return p.isOEM
-    if (category.id === 'aftermarket-parts') return !p.isOEM
-    if (category.id === 'oil-filters') return p.categoryId === 'engine-parts' || p.name.toLowerCase().includes('oil filter')
-    if (category.id === 'spark-plugs') return p.name.toLowerCase().includes('spark plug') || p.categoryId === 'electrical-parts'
-    if (category.id === 'cables-controls') return p.categoryId === 'clutch-parts' || p.categoryId === 'brake-parts'
-    if (category.id === 'mirrors') return p.name.toLowerCase().includes('mirror') || p.categoryId === 'riding-accessories'
-    return p.categoryId === category.id
-  }).length
+  const actualCount = PRODUCTS.filter((p) => matchesCategory(p, category.id)).length
   return (
     <Link
       href={`/categories/${category.slug}`}

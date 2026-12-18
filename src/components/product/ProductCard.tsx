@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 import { Product } from '@/types'
 import { useCartStore } from '@/store/useCartStore'
 import { useWishlistStore } from '@/store/useWishlistStore'
-import { useGarageStore } from '@/store/useGarageStore'
+import { useGarageStore, getPrimaryBikeFromList } from '@/store/useGarageStore'
 import { PriceDisplay } from '@/components/ui/PriceDisplay'
 import { RatingDisplay } from '@/components/ui/RatingDisplay'
 import { CompatibilityIndicator } from '@/components/ui/CompatibilityIndicator'
@@ -20,10 +20,12 @@ interface ProductCardProps {
 
 export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCardProps) {
   const addItem = useCartStore((s) => s.addItem)
-  const { toggleWishlist, isWishlisted } = useWishlistStore()
-  const primaryBike = useGarageStore((s) => s.getPrimaryBike())
+  const productIds = useWishlistStore((s) => s.productIds)
+  const toggleWishlist = useWishlistStore((s) => s.toggleWishlist)
+  const bikes = useGarageStore((s) => s.bikes)
+  const primaryBike = getPrimaryBikeFromList(bikes)
 
-  const wishlisted = isWishlisted(product.id)
+  const wishlisted = productIds.includes(product.id)
   const isOutOfStock = product.stock <= 0
 
   const compatibilityStatus = (() => {

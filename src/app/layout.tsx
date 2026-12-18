@@ -21,6 +21,10 @@ export const metadata: Metadata = {
   title: 'MOTOPARTS — Premium Motorcycle Spare Parts & Accessories',
   description:
     'India’s trusted destination for genuine OEM & performance motorcycle spare parts. Shop by bike, OEM part number, or category.',
+  icons: {
+    icon: '/icon.svg',
+    shortcut: '/favicon.ico',
+  },
 }
 
 export default function RootLayout({

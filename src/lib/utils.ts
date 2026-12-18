@@ -61,20 +61,24 @@ export function getInitials(name: string): string {
 
 export function formatDate(date: Date | string): string {
   const d = new Date(date)
+  if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    timeZone: 'Asia/Kolkata',
   })
 }
 
 export function formatDateTime(date: Date | string): string {
   const d = new Date(date)
+  if (Number.isNaN(d.getTime())) return ''
   return d.toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
   })
 }

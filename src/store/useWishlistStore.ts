@@ -27,6 +27,16 @@ export const useWishlistStore = create<WishlistState>()(
 
       clearWishlist: () => set({ productIds: [] }),
     }),
-    { name: 'motoparts-wishlist' }
+    {
+      name: 'motoparts-wishlist',
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<WishlistState>) || {}
+        return {
+          ...current,
+          ...p,
+          productIds: Array.isArray(p.productIds) ? p.productIds : current.productIds,
+        }
+      },
+    }
   )
 )

@@ -6,6 +6,7 @@ export default function SearchPage({ searchParams }: { searchParams: { q?: strin
   return (
     <StorefrontShell>
       <ProductCatalogClient
+        key={query}
         title={query ? `Search Results for "${query}"` : 'Search Spare Parts'}
         initialSearch={query}
       />

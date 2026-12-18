@@ -13,7 +13,7 @@ export default function CategoriesPage() {
             All Spare Part Categories
           </h1>
           <p className="mt-1 text-sm text-text-secondary">
-            16 specialized categories covering engine, braking, electrical, suspension, and touring accessories.
+            {CATEGORIES.length} specialized categories covering engine, braking, electrical, suspension, and touring accessories.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">

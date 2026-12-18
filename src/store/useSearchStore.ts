@@ -47,6 +47,19 @@ export const useSearchStore = create<SearchState>()(
 
       setDeliveryLocation: (city, pincode) => set({ deliveryLocation: city, deliveryPincode: pincode }),
     }),
-    { name: 'motoparts-search' }
+    {
+      name: 'motoparts-search',
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<SearchState>) || {}
+        return {
+          ...current,
+          ...p,
+          recentSearches: Array.isArray(p.recentSearches) ? p.recentSearches : current.recentSearches,
+          recentlyViewedIds: Array.isArray(p.recentlyViewedIds)
+            ? p.recentlyViewedIds
+            : current.recentlyViewedIds,
+        }
+      },
+    }
   )
 )

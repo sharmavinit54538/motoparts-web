@@ -19,13 +19,19 @@ import { QuickViewModal } from '@/components/product/QuickViewModal'
 export function HomeClient() {
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
   const [newsletterEmail, setNewsletterEmail] = useState('')
+  const [heroSrc, setHeroSrc] = useState(
+    'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=1200&h=750&fit=crop'
+  )
   const recentlyViewedIds = useSearchStore((s) => s.recentlyViewedIds)
 
   const trendingProducts = PRODUCTS.filter((p) => p.isFeatured).slice(0, 4)
   const bestSellers = PRODUCTS.filter((p) => p.isBestSeller).slice(0, 4)
   const oemParts = PRODUCTS.filter((p) => p.isOEM).slice(0, 4)
   const dealsOfDay = PRODUCTS.filter((p) => p.discount >= 12).slice(0, 4)
-  const recentlyViewed = PRODUCTS.filter((p) => recentlyViewedIds.includes(p.id)).slice(0, 4)
+  const recentlyViewed = recentlyViewedIds
+    .map((id) => PRODUCTS.find((p) => p.id === id))
+    .filter((p): p is Product => Boolean(p))
+    .slice(0, 4)
 
   const handleNewsletter = (e: React.FormEvent) => {
     e.preventDefault()
@@ -73,11 +79,12 @@ export function HomeClient() {
           >
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-card border border-dark-tertiary bg-dark-secondary shadow-2xl">
               <Image
-                src="https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=1200&h=750&fit=crop"
+                src={heroSrc}
                 alt="Premium motorcycle in dark industrial garage"
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 50vw"
+                onError={() => setHeroSrc('/images/engine.svg')}
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-dark/70 via-transparent to-transparent" />
@@ -103,7 +110,7 @@ export function HomeClient() {
                 Shop by Category
               </h2>
               <p className="mt-1 text-sm text-text-secondary">
-                Browse 16 specialized motorcycle spare part categories
+                Browse {CATEGORIES.length} specialized motorcycle spare part categories
               </p>
             </div>
             <Link

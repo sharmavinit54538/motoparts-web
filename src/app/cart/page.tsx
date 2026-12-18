@@ -5,7 +5,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Trash2, Bookmark, Tag, ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
-import { useCartStore } from '@/store/useCartStore'
+import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
 import { formatCurrency } from '@/lib/utils'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
@@ -13,21 +13,21 @@ import { QuantitySelector } from '@/components/ui/QuantitySelector'
 import { EmptyState } from '@/components/ui/EmptyState'
 
 export default function CartPage() {
-  const {
-    items,
-    savedForLater,
-    couponCode,
-    updateQuantity,
-    removeItem,
-    saveForLater,
-    moveToCart,
-    applyCoupon,
-    removeCoupon,
-    getTotals,
-  } = useCartStore()
+  const items = useCartStore((s) => s.items)
+  const savedForLater = useCartStore((s) => s.savedForLater)
+  const couponCode = useCartStore((s) => s.couponCode)
+  const updateQuantity = useCartStore((s) => s.updateQuantity)
+  const removeItem = useCartStore((s) => s.removeItem)
+  const saveForLater = useCartStore((s) => s.saveForLater)
+  const moveToCart = useCartStore((s) => s.moveToCart)
+  const applyCoupon = useCartStore((s) => s.applyCoupon)
+  const removeCoupon = useCartStore((s) => s.removeCoupon)
 
   const [couponInput, setCouponInput] = useState('')
-  const { subtotal, discount, shipping, tax, total, itemCount } = getTotals()
+  const { subtotal, discount, shipping, tax, total, itemCount } = calculateCartTotals(
+    items,
+    couponCode
+  )
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault()
@@ -64,6 +64,7 @@ export default function CartPage() {
                       src={item.product.images[0]}
                       alt={item.product.name}
                       fill
+                      sizes="96px"
                       className="object-cover"
                     />
                   </div>

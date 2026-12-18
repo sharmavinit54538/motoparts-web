@@ -21,6 +21,9 @@ const ZONES = [
 
 export default function PartsExplorerPage() {
   const [activeZone, setActiveZone] = useState('engine-parts')
+  const [diagramSrc, setDiagramSrc] = useState(
+    'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=1200&h=750&fit=crop'
+  )
   const zoneInfo = ZONES.find((z) => z.id === activeZone) || ZONES[0]
   const matchingProducts = PRODUCTS.filter((p) => p.categoryId === activeZone).slice(0, 8)
 
@@ -41,9 +44,11 @@ export default function PartsExplorerPage() {
           <div className="lg:col-span-7">
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-card border border-dark-tertiary bg-dark">
               <Image
-                src="https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=1200&h=750&fit=crop"
+                src={diagramSrc}
                 alt="Interactive motorcycle parts diagram"
                 fill
+                sizes="(max-width: 1024px) 100vw, 58vw"
+                onError={() => setDiagramSrc('/images/engine.svg')}
                 className="object-cover opacity-70"
               />
               {ZONES.map((z) => (

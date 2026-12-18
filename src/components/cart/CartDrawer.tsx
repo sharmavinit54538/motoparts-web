@@ -3,14 +3,18 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { X, Trash2, ShoppingBag, ArrowRight } from 'lucide-react'
-import { useCartStore } from '@/store/useCartStore'
+import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
 import { formatCurrency } from '@/lib/utils'
 import { QuantitySelector } from '@/components/ui/QuantitySelector'
 
 export function CartDrawer() {
-  const { items, isDrawerOpen, setDrawerOpen, updateQuantity, removeItem, getTotals } =
-    useCartStore()
-  const { subtotal, itemCount } = getTotals()
+  const items = useCartStore((s) => s.items)
+  const couponCode = useCartStore((s) => s.couponCode)
+  const isDrawerOpen = useCartStore((s) => s.isDrawerOpen)
+  const setDrawerOpen = useCartStore((s) => s.setDrawerOpen)
+  const updateQuantity = useCartStore((s) => s.updateQuantity)
+  const removeItem = useCartStore((s) => s.removeItem)
+  const { subtotal, itemCount } = calculateCartTotals(items, couponCode)
 
   if (!isDrawerOpen) return null
 
@@ -64,6 +68,7 @@ export function CartDrawer() {
                       src={item.product.images[0]}
                       alt={item.product.name}
                       fill
+                      sizes="80px"
                       className="object-cover"
                     />
                   </div>

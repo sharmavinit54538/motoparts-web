@@ -7,6 +7,7 @@ import { PRODUCTS } from '@/data/products'
 import { CATEGORIES } from '@/data/categories'
 import { PART_BRANDS } from '@/data/brands'
 import { BIKE_BRANDS } from '@/data/bikes'
+import { matchesCategory } from '@/lib/catalog'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductCard } from '@/components/product/ProductCard'
 import { QuickViewModal } from '@/components/product/QuickViewModal'
@@ -18,6 +19,9 @@ interface ProductCatalogClientProps {
   initialCategory?: string
   initialBrand?: string
   initialBikeBrand?: string
+  initialBikeModel?: string
+  initialType?: 'all' | 'oem' | 'aftermarket'
+  initialSort?: 'featured' | 'price-asc' | 'price-desc' | 'rating' | 'newest'
   initialSearch?: string
 }
 
@@ -28,16 +32,20 @@ export function ProductCatalogClient({
   initialCategory = '',
   initialBrand = '',
   initialBikeBrand = '',
+  initialBikeModel = '',
+  initialType = 'all',
+  initialSort = 'featured',
   initialSearch = '',
 }: ProductCatalogClientProps) {
   const [selectedCategory, setSelectedCategory] = useState(initialCategory)
   const [selectedBrand, setSelectedBrand] = useState(initialBrand)
   const [selectedBikeBrand, setSelectedBikeBrand] = useState(initialBikeBrand)
-  const [oemFilter, setOemFilter] = useState<'all' | 'oem' | 'aftermarket'>('all')
+  const [selectedBikeModel, setSelectedBikeModel] = useState(initialBikeModel)
+  const [oemFilter, setOemFilter] = useState<'all' | 'oem' | 'aftermarket'>(initialType)
   const [inStockOnly, setInStockOnly] = useState(false)
   const [minRating, setMinRating] = useState(0)
   const [priceRange, setPriceRange] = useState<[number, number]>([0, 55000])
-  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating' | 'newest'>('featured')
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating' | 'newest'>(initialSort)
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [page, setPage] = useState(1)
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
@@ -60,25 +68,17 @@ export function ProductCatalogClient({
       )
     }
     if (selectedCategory) {
-      if (selectedCategory === 'genuine-oem') {
-        list = list.filter((p) => p.isOEM)
-      } else if (selectedCategory === 'aftermarket-parts') {
-        list = list.filter((p) => !p.isOEM)
-      } else if (selectedCategory === 'oil-filters') {
-        list = list.filter((p) => p.categoryId === 'engine-parts' || p.name.toLowerCase().includes('oil filter'))
-      } else if (selectedCategory === 'spark-plugs') {
-        list = list.filter((p) => p.name.toLowerCase().includes('spark plug') || p.categoryId === 'electrical-parts')
-      } else if (selectedCategory === 'cables-controls') {
-        list = list.filter((p) => p.categoryId === 'clutch-parts' || p.categoryId === 'brake-parts')
-      } else if (selectedCategory === 'mirrors') {
-        list = list.filter((p) => p.name.toLowerCase().includes('mirror') || p.categoryId === 'riding-accessories')
-      } else {
-        list = list.filter((p) => p.categoryId === selectedCategory)
-      }
+      list = list.filter((p) => matchesCategory(p, selectedCategory))
     }
     if (selectedBrand) list = list.filter((p) => p.brandId === selectedBrand)
     if (selectedBikeBrand) {
-      list = list.filter((p) => p.compatibleBikes.some((b) => b.brandId === selectedBikeBrand))
+      list = list.filter((p) =>
+        p.compatibleBikes.some(
+          (b) =>
+            b.brandId === selectedBikeBrand &&
+            (!selectedBikeModel || b.modelId === selectedBikeModel)
+        )
+      )
     }
     if (oemFilter === 'oem') list = list.filter((p) => p.isOEM)
     if (oemFilter === 'aftermarket') list = list.filter((p) => !p.isOEM)
@@ -92,7 +92,7 @@ export function ProductCatalogClient({
     else if (sortBy === 'newest') list.sort((a, b) => Number(b.isNew) - Number(a.isNew))
 
     return list
-  }, [initialSearch, selectedCategory, selectedBrand, selectedBikeBrand, oemFilter, inStockOnly, minRating, priceRange, sortBy])
+  }, [initialSearch, selectedCategory, selectedBrand, selectedBikeBrand, selectedBikeModel, oemFilter, inStockOnly, minRating, priceRange, sortBy])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))
   const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE)
@@ -101,6 +101,7 @@ export function ProductCatalogClient({
     setSelectedCategory('')
     setSelectedBrand('')
     setSelectedBikeBrand('')
+    setSelectedBikeModel('')
     setOemFilter('all')
     setInStockOnly(false)
     setMinRating(0)
@@ -127,7 +128,7 @@ export function ProductCatalogClient({
             onChange={(e) => { setInStockOnly(e.target.checked); setPage(1) }}
             className="h-3.5 w-3.5 rounded accent-primary"
           />
-          Include Out of Stock
+          In Stock Only
         </label>
       </div>
 
@@ -207,7 +208,11 @@ export function ProductCatalogClient({
         <p className="mb-2 font-bold text-text-primary">Motorcycle Brand</p>
         <select
           value={selectedBikeBrand}
-          onChange={(e) => { setSelectedBikeBrand(e.target.value); setPage(1) }}
+          onChange={(e) => {
+            setSelectedBikeBrand(e.target.value)
+            setSelectedBikeModel('')
+            setPage(1)
+          }}
           className="input py-1.5 text-xs"
         >
           <option value="">All Motorcycles</option>

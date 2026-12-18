@@ -3,6 +3,36 @@ import { persist } from 'zustand/middleware'
 import { CartItem, Product } from '@/types'
 import { MOCK_COUPONS } from '@/data/admin'
 
+export interface CartTotals {
+  subtotal: number
+  discount: number
+  shipping: number
+  tax: number
+  total: number
+  itemCount: number
+}
+
+/** Computes cart pricing totals and item count from cart items and an optional coupon code. */
+export function calculateCartTotals(items: CartItem[], couponCode: string | null): CartTotals {
+  const safeItems = Array.isArray(items) ? items : []
+  const subtotal = safeItems.reduce((sum, i) => sum + i.product.price * i.quantity, 0)
+  const itemCount = safeItems.reduce((sum, i) => sum + i.quantity, 0)
+  let discount = 0
+  if (couponCode) {
+    const coupon = MOCK_COUPONS.find((c) => c.code === couponCode)
+    if (coupon && subtotal >= coupon.minOrderAmount) {
+      discount =
+        coupon.type === 'percentage'
+          ? Math.min(Math.round((subtotal * coupon.value) / 100), coupon.maxDiscount || Infinity)
+          : coupon.value
+    }
+  }
+  const shipping = subtotal === 0 || subtotal >= 1999 ? 0 : 99
+  const tax = Math.round(Math.max(0, subtotal - discount) * 0.18)
+  const total = Math.max(0, subtotal - discount + shipping + tax)
+  return { subtotal, discount, shipping, tax, total, itemCount }
+}
+
 interface CartState {
   items: CartItem[]
   savedForLater: Product[]
@@ -17,14 +47,7 @@ interface CartState {
   applyCoupon: (code: string) => { ok: boolean; message: string }
   removeCoupon: () => void
   clearCart: () => void
-  getTotals: () => {
-    subtotal: number
-    discount: number
-    shipping: number
-    tax: number
-    total: number
-    itemCount: number
-  }
+  getTotals: () => CartTotals
 }
 
 export const useCartStore = create<CartState>()(
@@ -114,24 +137,26 @@ export const useCartStore = create<CartState>()(
 
       getTotals: () => {
         const { items, couponCode } = get()
-        const subtotal = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0)
-        const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
-        let discount = 0
-        if (couponCode) {
-          const coupon = MOCK_COUPONS.find((c) => c.code === couponCode)
-          if (coupon && subtotal >= coupon.minOrderAmount) {
-            discount =
-              coupon.type === 'percentage'
-                ? Math.min(Math.round((subtotal * coupon.value) / 100), coupon.maxDiscount || Infinity)
-                : coupon.value
-          }
-        }
-        const shipping = subtotal === 0 || subtotal >= 1999 ? 0 : 99
-        const tax = Math.round(Math.max(0, subtotal - discount) * 0.18)
-        const total = Math.max(0, subtotal - discount + shipping + tax)
-        return { subtotal, discount, shipping, tax, total, itemCount }
+        return calculateCartTotals(items, couponCode)
       },
     }),
-    { name: 'motoparts-cart' }
+    {
+      name: 'motoparts-cart',
+      partialize: (state) => ({
+        items: state.items,
+        savedForLater: state.savedForLater,
+        couponCode: state.couponCode,
+      }),
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<CartState>) || {}
+        return {
+          ...current,
+          ...p,
+          items: Array.isArray(p.items) ? p.items : current.items,
+          savedForLater: Array.isArray(p.savedForLater) ? p.savedForLater : current.savedForLater,
+          isDrawerOpen: false,
+        }
+      },
+    }
   )
 )

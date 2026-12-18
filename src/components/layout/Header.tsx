@@ -18,9 +18,9 @@ import {
   Wrench,
   ShieldCheck,
 } from 'lucide-react'
-import { useCartStore } from '@/store/useCartStore'
+import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
 import { useWishlistStore } from '@/store/useWishlistStore'
-import { useGarageStore } from '@/store/useGarageStore'
+import { useGarageStore, getPrimaryBikeFromList } from '@/store/useGarageStore'
 import { useSearchStore, POPULAR_SEARCHES } from '@/store/useSearchStore'
 import { useAuthStore } from '@/store/useAuthStore'
 import { CATEGORIES } from '@/data/categories'
@@ -38,11 +38,16 @@ const NAV_LINKS = [
 
 export function Header() {
   const router = useRouter()
-  const { getTotals, setDrawerOpen } = useCartStore()
+  const items = useCartStore((s) => s.items)
+  const couponCode = useCartStore((s) => s.couponCode)
+  const setDrawerOpen = useCartStore((s) => s.setDrawerOpen)
   const wishlistCount = useWishlistStore((s) => s.productIds.length)
-  const primaryBike = useGarageStore((s) => s.getPrimaryBike())
-  const { recentSearches, addRecentSearch, deliveryLocation, deliveryPincode, setDeliveryLocation } =
-    useSearchStore()
+  const bikes = useGarageStore((s) => s.bikes)
+  const recentSearches = useSearchStore((s) => s.recentSearches)
+  const addRecentSearch = useSearchStore((s) => s.addRecentSearch)
+  const deliveryLocation = useSearchStore((s) => s.deliveryLocation)
+  const deliveryPincode = useSearchStore((s) => s.deliveryPincode)
+  const setDeliveryLocation = useSearchStore((s) => s.setDeliveryLocation)
   const user = useAuthStore((s) => s.user)
 
   const [query, setQuery] = useState('')
@@ -53,7 +58,12 @@ export function Header() {
   const [pinInput, setPinInput] = useState(deliveryPincode)
   const searchRef = useRef<HTMLDivElement>(null)
 
-  const { itemCount } = getTotals()
+  const primaryBike = getPrimaryBikeFromList(bikes)
+  const { itemCount } = calculateCartTotals(items, couponCode)
+
+  useEffect(() => {
+    setPinInput(deliveryPincode)
+  }, [deliveryPincode])
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -135,8 +145,8 @@ export function Header() {
                     <button
                       type="button"
                       onClick={() => {
-                        if (pinInput.length === 6) {
-                          setDeliveryLocation('India', pinInput)
+                        if (/^\d{6}$/.test(pinInput.trim())) {
+                          setDeliveryLocation('India', pinInput.trim())
                           setLocationOpen(false)
                         }
                       }}

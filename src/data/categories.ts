@@ -18,6 +18,7 @@ export const CATEGORIES: Category[] = [
   { id: 'body-parts', name: 'Body Panels', slug: 'body-parts', description: 'Fairings, crash guards, windshields, and frame sliders.', image: '/images/suspension.svg', icon: 'Shield', productCount: 105 },
   { id: 'mirrors', name: 'Mirrors', slug: 'mirrors', description: 'CNC bar-end mirrors, touring mirrors, and OEM stalks.', image: '/images/brake.svg', icon: 'Eye', productCount: 34 },
   { id: 'exhaust-system', name: 'Exhaust Parts', slug: 'exhaust-system', description: 'Slip-on mufflers, headers, gaskets, and exhaust wraps.', image: '/images/suspension.svg', icon: 'Flame', productCount: 41 },
+  { id: 'fuel-system', name: 'Fuel System', slug: 'fuel-system', description: 'Fuel injectors, fuel pumps, throttle bodies, and fuel filters.', image: '/images/electrical.svg', icon: 'Fuel', productCount: 28 },
   { id: 'lubricants', name: 'Lubricants & Engine Oils', slug: 'lubricants', description: '100% synthetic engine oils, chain lubes, and brake fluids.', image: '/images/engine.svg', icon: 'Droplets', productCount: 76 },
   { id: 'riding-accessories', name: 'Bike Accessories', slug: 'riding-accessories', description: 'Phone mounts, tank bags, saddle stays, and grips.', image: '/images/brake.svg', icon: 'Compass', productCount: 124 },
   { id: 'genuine-oem', name: 'Genuine OEM Spare Parts', slug: 'genuine-oem', description: 'Factory-certified OEM replacement parts.', image: '/images/engine.svg', icon: 'ShieldCheck', productCount: 190 },

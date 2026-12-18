@@ -1,10 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, CreditCard, Smartphone, Landmark, Banknote, ShieldCheck, Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { useCartStore } from '@/store/useCartStore'
+import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
 import { useAuthStore } from '@/store/useAuthStore'
 import { formatCurrency } from '@/lib/utils'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
@@ -16,8 +16,13 @@ const STEPS = ['Contact', 'Address', 'Delivery', 'Payment', 'Review']
 
 export default function CheckoutPage() {
   const router = useRouter()
-  const { items, getTotals, clearCart } = useCartStore()
-  const { user, addresses, addAddress, placeOrder } = useAuthStore()
+  const items = useCartStore((s) => s.items)
+  const couponCode = useCartStore((s) => s.couponCode)
+  const clearCart = useCartStore((s) => s.clearCart)
+  const user = useAuthStore((s) => s.user)
+  const addresses = useAuthStore((s) => s.addresses)
+  const addAddress = useAuthStore((s) => s.addAddress)
+  const placeOrder = useAuthStore((s) => s.placeOrder)
 
   const [step, setStep] = useState(0)
   const [contactName, setContactName] = useState(user?.name || 'Aarav Sharma')
@@ -25,6 +30,8 @@ export default function CheckoutPage() {
   const [contactPhone, setContactPhone] = useState(user?.phone || '+91 98100 12345')
   const [selectedAddressId, setSelectedAddressId] = useState(addresses[0]?.id || '')
   const [showNewAddr, setShowNewAddr] = useState(addresses.length === 0)
+  const contactDirtyRef = useRef(false)
+  const addressDirtyRef = useRef(false)
   const [newLine1, setNewLine1] = useState('')
   const [newCity, setNewCity] = useState('')
   const [newState, setNewState] = useState('')
@@ -33,7 +40,27 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi')
   const [upiId, setUpiId] = useState('rider@okicici')
 
-  const { subtotal, discount, shipping, tax } = getTotals()
+  useEffect(() => {
+    if (!contactDirtyRef.current && user) {
+      setContactName(user.name)
+      setContactEmail(user.email)
+      setContactPhone(user.phone)
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (!addressDirtyRef.current) {
+      if (addresses.length > 0 && !addresses.some((a) => a.id === selectedAddressId)) {
+        const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0]
+        setSelectedAddressId(defaultAddr.id)
+        setShowNewAddr(false)
+      } else if (addresses.length === 0) {
+        setShowNewAddr(true)
+      }
+    }
+  }, [addresses, selectedAddressId])
+
+  const { subtotal, discount, shipping, tax } = calculateCartTotals(items, couponCode)
   const extraShipping = deliveryMethod === 'express' && shipping === 0 ? 0 : deliveryMethod === 'express' ? 149 : shipping
   const finalTotal = Math.max(0, subtotal - discount + extraShipping + tax)
 
@@ -76,20 +103,26 @@ export default function CheckoutPage() {
 
   const handleSaveNewAddress = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newLine1 || !newCity || !newState || newPin.length !== 6) {
+    if (!newLine1.trim() || !newCity.trim() || !newState.trim() || !/^\d{6}$/.test(newPin.trim())) {
       toast.error('Please fill complete address and 6-digit PIN code')
       return
     }
-    addAddress({
+    const created = addAddress({
       type: 'home',
       name: contactName,
       phone: contactPhone,
-      addressLine1: newLine1,
-      city: newCity,
-      state: newState,
-      pincode: newPin,
+      addressLine1: newLine1.trim(),
+      city: newCity.trim(),
+      state: newState.trim(),
+      pincode: newPin.trim(),
       isDefault: addresses.length === 0,
     })
+    addressDirtyRef.current = true
+    setSelectedAddressId(created.id)
+    setNewLine1('')
+    setNewCity('')
+    setNewState('')
+    setNewPin('')
     toast.success('Delivery address added')
     setShowNewAddr(false)
   }
@@ -170,16 +203,38 @@ export default function CheckoutPage() {
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-medium text-text-secondary">Full Name</label>
-                      <input value={contactName} onChange={(e) => setContactName(e.target.value)} className="input" />
+                      <input
+                        value={contactName}
+                        onChange={(e) => {
+                          contactDirtyRef.current = true
+                          setContactName(e.target.value)
+                        }}
+                        className="input"
+                      />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-medium text-text-secondary">Phone Number</label>
-                      <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} className="input" />
+                      <input
+                        value={contactPhone}
+                        onChange={(e) => {
+                          contactDirtyRef.current = true
+                          setContactPhone(e.target.value)
+                        }}
+                        className="input"
+                      />
                     </div>
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-text-secondary">Email Address</label>
-                    <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} className="input" />
+                    <input
+                      type="email"
+                      value={contactEmail}
+                      onChange={(e) => {
+                        contactDirtyRef.current = true
+                        setContactEmail(e.target.value)
+                      }}
+                      className="input"
+                    />
                   </div>
                   <button type="button" onClick={handleContactNext} className="btn-primary">
                     Continue to Address
@@ -218,7 +273,10 @@ export default function CheckoutPage() {
                           type="radio"
                           name="address"
                           checked={selectedAddress.id === addr.id}
-                          onChange={() => setSelectedAddressId(addr.id)}
+                          onChange={() => {
+                            addressDirtyRef.current = true
+                            setSelectedAddressId(addr.id)
+                          }}
                           className="sr-only"
                         />
                         <p className="text-xs font-bold uppercase text-primary">{addr.type}</p>

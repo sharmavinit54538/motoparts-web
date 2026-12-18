@@ -20,7 +20,7 @@ interface AuthState {
   logout: () => void
   loginAdmin: () => void
   logoutAdmin: () => void
-  addAddress: (address: Omit<Address, 'id' | 'userId'>) => void
+  addAddress: (address: Omit<Address, 'id' | 'userId'>) => Address
   removeAddress: (id: string) => void
   setDefaultAddress: (id: string) => void
   placeOrder: (order: Order) => void
@@ -56,7 +56,7 @@ const DEFAULT_ADDRESSES: Address[] = [
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: {
         id: 'cust-001',
         name: 'Aarav Sharma',
@@ -84,18 +84,20 @@ export const useAuthStore = create<AuthState>()(
       loginAdmin: () => set({ isAdminAuthenticated: true }),
       logoutAdmin: () => set({ isAdminAuthenticated: false }),
 
-      addAddress: (address) =>
+      addAddress: (address) => {
+        const newAddr: Address = {
+          ...address,
+          id: `addr-${Date.now()}`,
+          userId: get().user?.id || 'guest',
+        }
         set((state) => {
-          const newAddr: Address = {
-            ...address,
-            id: `addr-${Date.now()}`,
-            userId: state.user?.id || 'guest',
-          }
           const list = newAddr.isDefault
             ? state.addresses.map((a) => ({ ...a, isDefault: false }))
             : state.addresses
           return { addresses: [...list, newAddr] }
-        }),
+        })
+        return newAddr
+      },
 
       removeAddress: (id) =>
         set((state) => ({
@@ -112,6 +114,17 @@ export const useAuthStore = create<AuthState>()(
           orders: [order, ...state.orders],
         })),
     }),
-    { name: 'motoparts-auth' }
+    {
+      name: 'motoparts-auth',
+      merge: (persisted, current) => {
+        const p = (persisted as Partial<AuthState>) || {}
+        return {
+          ...current,
+          ...p,
+          addresses: Array.isArray(p.addresses) ? p.addresses : current.addresses,
+          orders: Array.isArray(p.orders) ? p.orders : current.orders,
+        }
+      },
+    }
   )
 )

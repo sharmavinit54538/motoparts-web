@@ -7,7 +7,8 @@ import { useCartStore } from '@/store/useCartStore'
 
 export function MobileBottomNav() {
   const pathname = usePathname()
-  const itemCount = useCartStore((s) => s.getTotals().itemCount)
+  const itemsInCart = useCartStore((s) => s.items)
+  const itemCount = itemsInCart.reduce((sum, i) => sum + i.quantity, 0)
 
   const items = [
     { label: 'Home', href: '/', icon: Home },

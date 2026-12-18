@@ -6,10 +6,26 @@ import { useAuthStore } from '@/store/useAuthStore'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
+import { EmptyState } from '@/components/ui/EmptyState'
 
 export default function OrderDetailPage({ params }: { params: { id: string } }) {
   const orders = useAuthStore((s) => s.orders)
   const order = orders.find((o) => o.id === params.id) || orders[0]
+
+  if (!order) {
+    return (
+      <StorefrontShell>
+        <div className="container-main py-12">
+          <EmptyState
+            title="Order not found"
+            description="We could not locate this order in your history."
+            actionLabel="View All Orders"
+            actionHref="/account/orders"
+          />
+        </div>
+      </StorefrontShell>
+    )
+  }
 
   return (
     <StorefrontShell>
