@@ -3,12 +3,17 @@ import { Footer } from './Footer'
 import { CartDrawer } from '@/components/cart/CartDrawer'
 import { MobileBottomNav } from './MobileBottomNav'
 import { StoreBootstrap } from './StoreBootstrap'
-import { getAllCategories, getStoreSettings } from '@/lib/catalog-server'
+import { Category, StoreSettings } from '@/types'
 
-export function StorefrontShell({ children }: { children: React.ReactNode }) {
-  const categories = getAllCategories()
-  const settings = getStoreSettings()
-
+export function StorefrontShell({
+  children,
+  categories,
+  settings,
+}: {
+  children: React.ReactNode
+  categories?: Category[]
+  settings?: StoreSettings
+}) {
   return (
     <div className="flex min-h-screen flex-col">
       <StoreBootstrap />

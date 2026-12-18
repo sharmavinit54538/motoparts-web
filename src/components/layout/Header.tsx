@@ -22,6 +22,7 @@ import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
 import { useWishlistStore } from '@/store/useWishlistStore'
 import { useSearchStore } from '@/store/useSearchStore'
 import { useAuthStore } from '@/store/useAuthStore'
+import { useMetaStore } from '@/store/useMetaStore'
 
 const NAV_LINKS = [
   { label: 'Spare Parts', href: '/shop' },
@@ -33,8 +34,10 @@ const NAV_LINKS = [
   { label: 'Offers', href: '/offers' },
 ]
 
-export function Header({ categories }: { categories: Category[] }) {
+export function Header({ categories: propCategories }: { categories?: Category[] }) {
   const router = useRouter()
+  const storeCategories = useMetaStore((s) => s.categories)
+  const categories = propCategories?.length ? propCategories : storeCategories
   const items = useCartStore((s) => s.items)
   const couponCode = useCartStore((s) => s.couponCode)
   const serverTotals = useCartStore((s) => s.totals)

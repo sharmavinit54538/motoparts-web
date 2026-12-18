@@ -1,8 +1,13 @@
+'use client'
+
 import Link from 'next/link'
 import { ShieldCheck, Truck, Headphones, RotateCcw, Store, Gift, HelpCircle } from 'lucide-react'
 import { StoreSettings } from '@/types'
+import { useMetaStore } from '@/store/useMetaStore'
 
-export function Footer({ settings }: { settings: StoreSettings }) {
+export function Footer({ settings: propSettings }: { settings?: StoreSettings }) {
+  const storeSettings = useMetaStore((s) => s.settings)
+  const settings = propSettings || storeSettings
   return (
     <footer className="bg-dark text-white border-t border-dark-tertiary pb-16 lg:pb-0">
       <div className="border-b border-dark-tertiary bg-dark-secondary">
