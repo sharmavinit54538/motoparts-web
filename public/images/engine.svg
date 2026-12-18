@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <rect width="600" height="450" fill="#1F2125"/>
+  <circle cx="300" cy="225" r="130" stroke="#292C32" stroke-width="24"/>
+  <circle cx="300" cy="225" r="95" stroke="#FF671F" stroke-width="8" stroke-dasharray="22 14"/>
+  <circle cx="300" cy="225" r="42" fill="#15171B" stroke="#FF671F" stroke-width="6"/>
+  <text x="300" y="405" text-anchor="middle" fill="#9CA3AF" font-family="sans-serif" font-size="18" font-weight="bold" letter-spacing="3">ENGINE &amp; FILTERS</text>
+</svg>

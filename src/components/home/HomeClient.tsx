@@ -62,12 +62,6 @@ export function HomeClient() {
                 Explore Spare Parts
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link
-                href="/shop-by-bike"
-                className="btn border border-dark-tertiary bg-dark-secondary px-6 py-3 text-sm font-semibold text-white hover:border-primary transition"
-              >
-                Find My Bike
-              </Link>
             </div>
           </motion.div>
 
@@ -97,13 +91,6 @@ export function HomeClient() {
               </div>
             </div>
           </motion.div>
-        </div>
-      </section>
-
-      {/* Shop by Bike Selector */}
-      <section className="bg-dark pb-10">
-        <div className="container-main">
-          <BikeSelector />
         </div>
       </section>
 

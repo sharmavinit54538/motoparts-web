@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <rect width="600" height="450" fill="#1F2125"/>
+  <circle cx="300" cy="220" r="120" stroke="#9CA3AF" stroke-width="18"/>
+  <circle cx="300" cy="220" r="75" stroke="#292C32" stroke-width="16"/>
+  <path d="M370 120 L430 160 L410 240 L350 220 Z" fill="#FF671F"/>
+  <text x="300" y="405" text-anchor="middle" fill="#9CA3AF" font-family="sans-serif" font-size="18" font-weight="bold" letter-spacing="3">BRAKE SYSTEMS</text>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <rect width="600" height="450" fill="#1F2125"/>
+  <rect x="275" y="70" width="50" height="290" rx="8" fill="#292C32" stroke="#9CA3AF" stroke-width="4"/>
+  <path d="M250 130 H350 M250 165 H350 M250 200 H350 M250 235 H350 M250 270 H350" stroke="#FF671F" stroke-width="10" stroke-linecap="round"/>
+  <text x="300" y="405" text-anchor="middle" fill="#9CA3AF" font-family="sans-serif" font-size="18" font-weight="bold" letter-spacing="3">SUSPENSION &amp; EXHAUST</text>
+</svg>

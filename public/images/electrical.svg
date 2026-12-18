@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" fill="none">
+  <rect width="600" height="450" fill="#1F2125"/>
+  <rect x="210" y="130" width="180" height="170" rx="14" fill="#15171B" stroke="#9CA3AF" stroke-width="6"/>
+  <path d="M310 165 L275 220 H305 L290 270 L330 210 H300 Z" fill="#FF671F"/>
+  <text x="300" y="405" text-anchor="middle" fill="#9CA3AF" font-family="sans-serif" font-size="18" font-weight="bold" letter-spacing="3">ELECTRICAL &amp; LIGHTING</text>
+</svg>

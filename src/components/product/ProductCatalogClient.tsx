@@ -35,7 +35,8 @@ export function ProductCatalogClient({
   const [selectedBikeBrand, setSelectedBikeBrand] = useState(initialBikeBrand)
   const [oemFilter, setOemFilter] = useState<'all' | 'oem' | 'aftermarket'>('all')
   const [inStockOnly, setInStockOnly] = useState(false)
-  const [maxPrice, setMaxPrice] = useState(55000)
+  const [minRating, setMinRating] = useState(0)
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 55000])
   const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating' | 'newest'>('featured')
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [page, setPage] = useState(1)
@@ -58,7 +59,23 @@ export function ProductCatalogClient({
           )
       )
     }
-    if (selectedCategory) list = list.filter((p) => p.categoryId === selectedCategory)
+    if (selectedCategory) {
+      if (selectedCategory === 'genuine-oem') {
+        list = list.filter((p) => p.isOEM)
+      } else if (selectedCategory === 'aftermarket-parts') {
+        list = list.filter((p) => !p.isOEM)
+      } else if (selectedCategory === 'oil-filters') {
+        list = list.filter((p) => p.categoryId === 'engine-parts' || p.name.toLowerCase().includes('oil filter'))
+      } else if (selectedCategory === 'spark-plugs') {
+        list = list.filter((p) => p.name.toLowerCase().includes('spark plug') || p.categoryId === 'electrical-parts')
+      } else if (selectedCategory === 'cables-controls') {
+        list = list.filter((p) => p.categoryId === 'clutch-parts' || p.categoryId === 'brake-parts')
+      } else if (selectedCategory === 'mirrors') {
+        list = list.filter((p) => p.name.toLowerCase().includes('mirror') || p.categoryId === 'riding-accessories')
+      } else {
+        list = list.filter((p) => p.categoryId === selectedCategory)
+      }
+    }
     if (selectedBrand) list = list.filter((p) => p.brandId === selectedBrand)
     if (selectedBikeBrand) {
       list = list.filter((p) => p.compatibleBikes.some((b) => b.brandId === selectedBikeBrand))
@@ -66,7 +83,8 @@ export function ProductCatalogClient({
     if (oemFilter === 'oem') list = list.filter((p) => p.isOEM)
     if (oemFilter === 'aftermarket') list = list.filter((p) => !p.isOEM)
     if (inStockOnly) list = list.filter((p) => p.stock > 0)
-    list = list.filter((p) => p.price <= maxPrice)
+    if (minRating > 0) list = list.filter((p) => p.rating >= minRating)
+    list = list.filter((p) => p.price >= priceRange[0] && p.price <= priceRange[1])
 
     if (sortBy === 'price-asc') list.sort((a, b) => a.price - b.price)
     else if (sortBy === 'price-desc') list.sort((a, b) => b.price - a.price)
@@ -74,7 +92,7 @@ export function ProductCatalogClient({
     else if (sortBy === 'newest') list.sort((a, b) => Number(b.isNew) - Number(a.isNew))
 
     return list
-  }, [initialSearch, selectedCategory, selectedBrand, selectedBikeBrand, oemFilter, inStockOnly, maxPrice, sortBy])
+  }, [initialSearch, selectedCategory, selectedBrand, selectedBikeBrand, oemFilter, inStockOnly, minRating, priceRange, sortBy])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))
   const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE)
@@ -85,27 +103,112 @@ export function ProductCatalogClient({
     setSelectedBikeBrand('')
     setOemFilter('all')
     setInStockOnly(false)
-    setMaxPrice(55000)
+    setMinRating(0)
+    setPriceRange([0, 55000])
     setPage(1)
   }
 
   const filterSidebar = (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h3 className="font-heading text-lg font-bold uppercase text-text-primary">Filters</h3>
-        <button type="button" onClick={clearAll} className="text-xs font-semibold text-primary hover:underline">
+    <div className="space-y-5 text-xs">
+      <div className="flex items-center justify-between border-b border-border pb-2.5">
+        <h3 className="font-heading text-base font-bold uppercase text-text-primary">Filters</h3>
+        <button type="button" onClick={clearAll} className="font-semibold text-primary hover:underline">
           Clear All
         </button>
       </div>
 
-      <div>
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-secondary">
-          Motorcycle Brand
+      {/* Availability */}
+      <div className="border-b border-border pb-4">
+        <p className="mb-2 font-bold text-text-primary">Availability</p>
+        <label className="flex items-center gap-2 text-text-primary cursor-pointer">
+          <input
+            type="checkbox"
+            checked={inStockOnly}
+            onChange={(e) => { setInStockOnly(e.target.checked); setPage(1) }}
+            className="h-3.5 w-3.5 rounded accent-primary"
+          />
+          Include Out of Stock
         </label>
+      </div>
+
+      {/* Customer Review (Amazon Style) */}
+      <div className="border-b border-border pb-4">
+        <p className="mb-2 font-bold text-text-primary">Customer Review</p>
+        <div className="space-y-1.5">
+          {[4, 3].map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => { setMinRating(minRating === r ? 0 : r); setPage(1) }}
+              className={`flex items-center gap-1.5 w-full text-left py-0.5 transition ${
+                minRating === r ? 'font-bold text-primary' : 'text-text-primary hover:text-primary'
+              }`}
+            >
+              <span className="text-amber-500">{'★'.repeat(r)}{'☆'.repeat(5 - r)}</span>
+              <span>&amp; Up</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Price (Amazon Style Quick Ranges) */}
+      <div className="border-b border-border pb-4">
+        <p className="mb-2 font-bold text-text-primary">Price</p>
+        <div className="space-y-1">
+          {[
+            { label: 'All Prices', range: [0, 55000] as [number, number] },
+            { label: 'Under ₹1,000', range: [0, 1000] as [number, number] },
+            { label: '₹1,000 – ₹3,000', range: [1000, 3000] as [number, number] },
+            { label: '₹3,000 – ₹10,000', range: [3000, 10000] as [number, number] },
+            { label: 'Over ₹10,000', range: [10000, 55000] as [number, number] },
+          ].map((item) => {
+            const active = priceRange[0] === item.range[0] && priceRange[1] === item.range[1]
+            return (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => { setPriceRange(item.range); setPage(1) }}
+                className={`block w-full text-left py-0.5 transition ${
+                  active ? 'font-bold text-primary' : 'text-text-primary hover:text-primary'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Part Type */}
+      <div className="border-b border-border pb-4">
+        <p className="mb-2 font-bold text-text-primary">Part Type</p>
+        <div className="space-y-1.5">
+          {[
+            { id: 'all', label: 'All Parts' },
+            { id: 'oem', label: 'Genuine OEM' },
+            { id: 'aftermarket', label: 'Aftermarket Performance' },
+          ].map((t) => (
+            <label key={t.id} className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="radio"
+                name="partType"
+                checked={oemFilter === t.id}
+                onChange={() => { setOemFilter(t.id as typeof oemFilter); setPage(1) }}
+                className="h-3.5 w-3.5 accent-primary"
+              />
+              <span>{t.label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Motorcycle Brand */}
+      <div className="border-b border-border pb-4">
+        <p className="mb-2 font-bold text-text-primary">Motorcycle Brand</p>
         <select
           value={selectedBikeBrand}
           onChange={(e) => { setSelectedBikeBrand(e.target.value); setPage(1) }}
-          className="input py-2 text-sm"
+          className="input py-1.5 text-xs"
         >
           <option value="">All Motorcycles</option>
           {BIKE_BRANDS.map((b) => (
@@ -114,14 +217,13 @@ export function ProductCatalogClient({
         </select>
       </div>
 
-      <div>
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-secondary">
-          Category
-        </label>
+      {/* Category */}
+      <div className="border-b border-border pb-4">
+        <p className="mb-2 font-bold text-text-primary">Category</p>
         <select
           value={selectedCategory}
           onChange={(e) => { setSelectedCategory(e.target.value); setPage(1) }}
-          className="input py-2 text-sm"
+          className="input py-1.5 text-xs"
         >
           <option value="">All Categories</option>
           {CATEGORIES.map((c) => (
@@ -130,69 +232,23 @@ export function ProductCatalogClient({
         </select>
       </div>
 
+      {/* Brand */}
       <div>
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-secondary">
-          Part Manufacturer
-        </label>
-        <select
-          value={selectedBrand}
-          onChange={(e) => { setSelectedBrand(e.target.value); setPage(1) }}
-          className="input py-2 text-sm"
-        >
-          <option value="">All Brands</option>
+        <p className="mb-2 font-bold text-text-primary">Brand</p>
+        <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
           {PART_BRANDS.map((b) => (
-            <option key={b.id} value={b.id}>{b.name}</option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-text-secondary">
-          Part Type
-        </label>
-        <div className="flex gap-2">
-          {(['all', 'oem', 'aftermarket'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => { setOemFilter(t); setPage(1) }}
-              className={`flex-1 rounded-button border py-1.5 text-xs font-medium capitalize transition ${
-                oemFilter === t
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-border bg-light-white text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              {t}
-            </button>
+            <label key={b.id} className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={selectedBrand === b.id}
+                onChange={() => { setSelectedBrand(selectedBrand === b.id ? '' : b.id); setPage(1) }}
+                className="h-3.5 w-3.5 rounded accent-primary"
+              />
+              <span>{b.name}</span>
+            </label>
           ))}
         </div>
       </div>
-
-      <div>
-        <div className="mb-2 flex items-center justify-between text-xs">
-          <span className="font-semibold uppercase tracking-wider text-text-secondary">Max Price</span>
-          <span className="font-bold text-text-primary">₹{maxPrice.toLocaleString('en-IN')}</span>
-        </div>
-        <input
-          type="range"
-          min={500}
-          max={55000}
-          step={500}
-          value={maxPrice}
-          onChange={(e) => { setMaxPrice(Number(e.target.value)); setPage(1) }}
-          className="w-full accent-primary"
-        />
-      </div>
-
-      <label className="flex items-center gap-2 text-sm text-text-primary cursor-pointer">
-        <input
-          type="checkbox"
-          checked={inStockOnly}
-          onChange={(e) => { setInStockOnly(e.target.checked); setPage(1) }}
-          className="h-4 w-4 rounded accent-primary"
-        />
-        In Stock Only
-      </label>
     </div>
   )
 

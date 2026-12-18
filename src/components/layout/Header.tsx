@@ -29,7 +29,6 @@ import { PRODUCTS } from '@/data/products'
 const NAV_LINKS = [
   { label: 'Spare Parts', href: '/shop' },
   { label: 'Accessories', href: '/categories/riding-accessories' },
-  { label: 'Shop by Bike', href: '/shop-by-bike' },
   { label: 'Shop by Brand', href: '/brands' },
   { label: 'Parts Explorer', href: '/parts-explorer' },
   { label: 'Performance', href: '/shop?type=aftermarket' },
@@ -262,16 +261,6 @@ export function Header() {
           {/* Right Actions */}
           <div className="flex items-center gap-1 sm:gap-3">
             <Link
-              href="/garage"
-              className="hidden sm:flex items-center gap-1.5 rounded-button border border-dark-tertiary bg-dark-secondary px-3 py-1.5 text-xs font-medium text-white hover:border-primary transition"
-            >
-              <Bike className="h-4 w-4 text-primary" />
-              <span className="max-w-[140px] truncate">
-                {primaryBike ? `${primaryBike.brandName} ${primaryBike.modelName}` : 'My Garage'}
-              </span>
-            </Link>
-
-            <Link
               href={user ? '/account' : '/login'}
               className="flex items-center gap-1.5 rounded-button px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:bg-dark-secondary hover:text-white transition"
             >
@@ -377,14 +366,6 @@ export function Header() {
               </Link>
             ))}
           </div>
-
-          <Link
-            href="/admin"
-            className="flex items-center gap-1 text-xs font-medium text-text-secondary hover:text-primary transition"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Admin Portal
-          </Link>
         </div>
       </nav>
 
@@ -437,13 +418,6 @@ export function Header() {
                 className="block rounded-button px-3 py-2.5 text-sm text-white hover:bg-dark-secondary"
               >
                 My Account
-              </Link>
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className="block rounded-button px-3 py-2.5 text-sm text-primary hover:bg-dark-secondary"
-              >
-                Admin Portal
               </Link>
             </div>
           </div>
