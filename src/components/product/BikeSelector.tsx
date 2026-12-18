@@ -1,27 +1,39 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Bike, BookmarkPlus, Search } from 'lucide-react'
 import { toast } from 'sonner'
-import { BIKE_BRANDS } from '@/data/bikes'
+import { BikeBrand } from '@/types'
 import { useGarageStore } from '@/store/useGarageStore'
 
 interface BikeSelectorProps {
+  bikeBrands?: BikeBrand[]
   compact?: boolean
   onSelect?: (brandId: string, modelId: string) => void
 }
 
-export function BikeSelector({ compact = false, onSelect }: BikeSelectorProps) {
+export function BikeSelector({ bikeBrands: initialBikeBrands, compact = false, onSelect }: BikeSelectorProps) {
   const router = useRouter()
   const addBike = useGarageStore((s) => s.addBike)
 
+  const [bikeBrands, setBikeBrands] = useState<BikeBrand[]>(initialBikeBrands || [])
   const [brandId, setBrandId] = useState('')
   const [modelId, setModelId] = useState('')
   const [yearId, setYearId] = useState('')
   const [variantId, setVariantId] = useState('')
 
-  const selectedBrand = BIKE_BRANDS.find((b) => b.id === brandId)
+  useEffect(() => {
+    if (initialBikeBrands && initialBikeBrands.length > 0) return
+    fetch('/api/catalog/bikes')
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.bikeBrands)) setBikeBrands(d.bikeBrands)
+      })
+      .catch(() => undefined)
+  }, [initialBikeBrands])
+
+  const selectedBrand = bikeBrands.find((b) => b.id === brandId)
   const selectedModel = selectedBrand?.models.find((m) => m.id === modelId)
   const selectedYear = selectedModel?.years.find((y) => y.id === yearId)
   const selectedVariant = selectedYear?.variants.find((v) => v.id === variantId)
@@ -60,12 +72,12 @@ export function BikeSelector({ compact = false, onSelect }: BikeSelectorProps) {
     router.push(`/shop?${params.toString()}`)
   }
 
-  const handleSaveToGarage = () => {
+  const handleSaveToGarage = async () => {
     if (!selectedBrand || !selectedModel || !selectedYear || !selectedVariant) {
       toast.error('Please select brand, model, year, and variant to save')
       return
     }
-    addBike({
+    await addBike({
       brandId: selectedBrand.id,
       brandName: selectedBrand.name,
       modelId: selectedModel.id,
@@ -119,7 +131,7 @@ export function BikeSelector({ compact = false, onSelect }: BikeSelectorProps) {
           className="rounded-button border border-dark-tertiary bg-dark-tertiary px-3.5 py-2.5 text-sm text-white focus:border-primary focus:outline-none"
         >
           <option value="">1. Select Brand</option>
-          {BIKE_BRANDS.map((b) => (
+          {bikeBrands.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
             </option>
@@ -129,8 +141,8 @@ export function BikeSelector({ compact = false, onSelect }: BikeSelectorProps) {
         <select
           aria-label="Select motorcycle model"
           value={modelId}
-          onChange={(e) => handleModelChange(e.target.value)}
           disabled={!selectedBrand}
+          onChange={(e) => handleModelChange(e.target.value)}
           className="rounded-button border border-dark-tertiary bg-dark-tertiary px-3.5 py-2.5 text-sm text-white focus:border-primary focus:outline-none disabled:opacity-50"
         >
           <option value="">2. Select Model</option>
@@ -144,8 +156,8 @@ export function BikeSelector({ compact = false, onSelect }: BikeSelectorProps) {
         <select
           aria-label="Select manufacturing year"
           value={yearId}
-          onChange={(e) => handleYearChange(e.target.value)}
           disabled={!selectedModel}
+          onChange={(e) => handleYearChange(e.target.value)}
           className="rounded-button border border-dark-tertiary bg-dark-tertiary px-3.5 py-2.5 text-sm text-white focus:border-primary focus:outline-none disabled:opacity-50"
         >
           <option value="">3. Select Year</option>
@@ -159,8 +171,8 @@ export function BikeSelector({ compact = false, onSelect }: BikeSelectorProps) {
         <select
           aria-label="Select variant"
           value={variantId}
-          onChange={(e) => setVariantId(e.target.value)}
           disabled={!selectedYear}
+          onChange={(e) => setVariantId(e.target.value)}
           className="rounded-button border border-dark-tertiary bg-dark-tertiary px-3.5 py-2.5 text-sm text-white focus:border-primary focus:outline-none disabled:opacity-50"
         >
           <option value="">4. Select Variant</option>

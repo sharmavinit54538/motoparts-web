@@ -1,11 +1,13 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
-import { PRODUCTS } from '@/data/products'
-import { MOCK_COUPONS } from '@/data/admin'
 import { ProductCard } from '@/components/product/ProductCard'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
+import { getActiveCoupons, getAllProducts } from '@/lib/catalog-server'
+
+export const dynamic = 'force-dynamic'
 
 export default function OffersPage() {
-  const discounted = PRODUCTS.filter((p) => p.discount >= 10).slice(0, 12)
+  const coupons = getActiveCoupons()
+  const discounted = getAllProducts().filter((p) => p.discount >= 10).slice(0, 12)
 
   return (
     <StorefrontShell>
@@ -19,7 +21,7 @@ export default function OffersPage() {
         </p>
 
         <div className="mb-10 grid grid-cols-1 gap-4 md:grid-cols-3">
-          {MOCK_COUPONS.map((c) => (
+          {coupons.map((c) => (
             <div key={c.id} className="rounded-card border-2 border-dashed border-primary/50 bg-primary/5 p-5">
               <span className="inline-block rounded bg-primary px-2.5 py-1 font-mono text-xs font-bold text-white">
                 {c.code}

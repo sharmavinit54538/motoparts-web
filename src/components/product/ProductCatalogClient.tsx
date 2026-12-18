@@ -2,11 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import { SlidersHorizontal, LayoutGrid, List, X } from 'lucide-react'
-import { Product } from '@/types'
-import { PRODUCTS } from '@/data/products'
-import { CATEGORIES } from '@/data/categories'
-import { PART_BRANDS } from '@/data/brands'
-import { BIKE_BRANDS } from '@/data/bikes'
+import { BikeBrand, Brand, Category, Product } from '@/types'
 import { matchesCategory } from '@/lib/catalog'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductCard } from '@/components/product/ProductCard'
@@ -15,6 +11,10 @@ import { Pagination } from '@/components/ui/Pagination'
 import { EmptyState } from '@/components/ui/EmptyState'
 
 interface ProductCatalogClientProps {
+  products: Product[]
+  categories: Category[]
+  brands: Brand[]
+  bikeBrands: BikeBrand[]
   title?: string
   initialCategory?: string
   initialBrand?: string
@@ -28,6 +28,10 @@ interface ProductCatalogClientProps {
 const ITEMS_PER_PAGE = 12
 
 export function ProductCatalogClient({
+  products,
+  categories,
+  brands,
+  bikeBrands,
   title = 'All Motorcycle Spare Parts',
   initialCategory = '',
   initialBrand = '',
@@ -52,7 +56,7 @@ export function ProductCatalogClient({
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
 
   const filtered = useMemo(() => {
-    let list = [...PRODUCTS]
+    let list = [...products]
     if (initialSearch) {
       const q = initialSearch.toLowerCase()
       list = list.filter(
@@ -62,9 +66,7 @@ export function ProductCatalogClient({
           p.brandName.toLowerCase().includes(q) ||
           p.categoryName.toLowerCase().includes(q) ||
           (p.oemPartNumber && p.oemPartNumber.toLowerCase().includes(q)) ||
-          p.compatibleBikes.some((b) =>
-            `${b.brandName} ${b.modelName}`.toLowerCase().includes(q)
-          )
+          p.compatibleBikes.some((b) => `${b.brandName} ${b.modelName}`.toLowerCase().includes(q))
       )
     }
     if (selectedCategory) {
@@ -74,9 +76,7 @@ export function ProductCatalogClient({
     if (selectedBikeBrand) {
       list = list.filter((p) =>
         p.compatibleBikes.some(
-          (b) =>
-            b.brandId === selectedBikeBrand &&
-            (!selectedBikeModel || b.modelId === selectedBikeModel)
+          (b) => b.brandId === selectedBikeBrand && (!selectedBikeModel || b.modelId === selectedBikeModel)
         )
       )
     }
@@ -92,7 +92,19 @@ export function ProductCatalogClient({
     else if (sortBy === 'newest') list.sort((a, b) => Number(b.isNew) - Number(a.isNew))
 
     return list
-  }, [initialSearch, selectedCategory, selectedBrand, selectedBikeBrand, selectedBikeModel, oemFilter, inStockOnly, minRating, priceRange, sortBy])
+  }, [
+    products,
+    initialSearch,
+    selectedCategory,
+    selectedBrand,
+    selectedBikeBrand,
+    selectedBikeModel,
+    oemFilter,
+    inStockOnly,
+    minRating,
+    priceRange,
+    sortBy,
+  ])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE))
   const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE)
@@ -118,21 +130,22 @@ export function ProductCatalogClient({
         </button>
       </div>
 
-      {/* Availability */}
       <div className="border-b border-border pb-4">
         <p className="mb-2 font-bold text-text-primary">Availability</p>
         <label className="flex items-center gap-2 text-text-primary cursor-pointer">
           <input
             type="checkbox"
             checked={inStockOnly}
-            onChange={(e) => { setInStockOnly(e.target.checked); setPage(1) }}
+            onChange={(e) => {
+              setInStockOnly(e.target.checked)
+              setPage(1)
+            }}
             className="h-3.5 w-3.5 rounded accent-primary"
           />
           In Stock Only
         </label>
       </div>
 
-      {/* Customer Review (Amazon Style) */}
       <div className="border-b border-border pb-4">
         <p className="mb-2 font-bold text-text-primary">Customer Review</p>
         <div className="space-y-1.5">
@@ -140,19 +153,24 @@ export function ProductCatalogClient({
             <button
               key={r}
               type="button"
-              onClick={() => { setMinRating(minRating === r ? 0 : r); setPage(1) }}
+              onClick={() => {
+                setMinRating(minRating === r ? 0 : r)
+                setPage(1)
+              }}
               className={`flex items-center gap-1.5 w-full text-left py-0.5 transition ${
                 minRating === r ? 'font-bold text-primary' : 'text-text-primary hover:text-primary'
               }`}
             >
-              <span className="text-amber-500">{'★'.repeat(r)}{'☆'.repeat(5 - r)}</span>
+              <span className="text-amber-500">
+                {'★'.repeat(r)}
+                {'☆'.repeat(5 - r)}
+              </span>
               <span>&amp; Up</span>
             </button>
           ))}
         </div>
       </div>
 
-      {/* Price (Amazon Style Quick Ranges) */}
       <div className="border-b border-border pb-4">
         <p className="mb-2 font-bold text-text-primary">Price</p>
         <div className="space-y-1">
@@ -168,7 +186,10 @@ export function ProductCatalogClient({
               <button
                 key={item.label}
                 type="button"
-                onClick={() => { setPriceRange(item.range); setPage(1) }}
+                onClick={() => {
+                  setPriceRange(item.range)
+                  setPage(1)
+                }}
                 className={`block w-full text-left py-0.5 transition ${
                   active ? 'font-bold text-primary' : 'text-text-primary hover:text-primary'
                 }`}
@@ -180,7 +201,6 @@ export function ProductCatalogClient({
         </div>
       </div>
 
-      {/* Part Type */}
       <div className="border-b border-border pb-4">
         <p className="mb-2 font-bold text-text-primary">Part Type</p>
         <div className="space-y-1.5">
@@ -194,7 +214,10 @@ export function ProductCatalogClient({
                 type="radio"
                 name="partType"
                 checked={oemFilter === t.id}
-                onChange={() => { setOemFilter(t.id as typeof oemFilter); setPage(1) }}
+                onChange={() => {
+                  setOemFilter(t.id as typeof oemFilter)
+                  setPage(1)
+                }}
                 className="h-3.5 w-3.5 accent-primary"
               />
               <span>{t.label}</span>
@@ -203,7 +226,6 @@ export function ProductCatalogClient({
         </div>
       </div>
 
-      {/* Motorcycle Brand */}
       <div className="border-b border-border pb-4">
         <p className="mb-2 font-bold text-text-primary">Motorcycle Brand</p>
         <select
@@ -216,37 +238,45 @@ export function ProductCatalogClient({
           className="input py-1.5 text-xs"
         >
           <option value="">All Motorcycles</option>
-          {BIKE_BRANDS.map((b) => (
-            <option key={b.id} value={b.id}>{b.name}</option>
+          {bikeBrands.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
           ))}
         </select>
       </div>
 
-      {/* Category */}
       <div className="border-b border-border pb-4">
         <p className="mb-2 font-bold text-text-primary">Category</p>
         <select
           value={selectedCategory}
-          onChange={(e) => { setSelectedCategory(e.target.value); setPage(1) }}
+          onChange={(e) => {
+            setSelectedCategory(e.target.value)
+            setPage(1)
+          }}
           className="input py-1.5 text-xs"
         >
           <option value="">All Categories</option>
-          {CATEGORIES.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
           ))}
         </select>
       </div>
 
-      {/* Brand */}
       <div>
         <p className="mb-2 font-bold text-text-primary">Brand</p>
         <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
-          {PART_BRANDS.map((b) => (
+          {brands.map((b) => (
             <label key={b.id} className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={selectedBrand === b.id}
-                onChange={() => { setSelectedBrand(selectedBrand === b.id ? '' : b.id); setPage(1) }}
+                onChange={() => {
+                  setSelectedBrand(selectedBrand === b.id ? '' : b.id)
+                  setPage(1)
+                }}
                 className="h-3.5 w-3.5 rounded accent-primary"
               />
               <span>{b.name}</span>
@@ -317,9 +347,7 @@ export function ProductCatalogClient({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <aside className="hidden lg:block lg:col-span-3">
-          <div className="sticky top-28 rounded-card border border-border bg-light-white p-5">
-            {filterSidebar}
-          </div>
+          <div className="sticky top-28 rounded-card border border-border bg-light-white p-5">{filterSidebar}</div>
         </aside>
 
         <div className="lg:col-span-9">

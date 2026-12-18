@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation'
 import {
   Search,
   MapPin,
-  Bike,
   User,
   Heart,
   ShoppingCart,
@@ -14,17 +13,15 @@ import {
   X,
   ChevronDown,
   Clock,
-  TrendingUp,
   Wrench,
-  ShieldCheck,
+  LayoutGrid,
 } from 'lucide-react'
+import { toast } from 'sonner'
+import { Category, Product } from '@/types'
 import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
 import { useWishlistStore } from '@/store/useWishlistStore'
-import { useGarageStore, getPrimaryBikeFromList } from '@/store/useGarageStore'
-import { useSearchStore, POPULAR_SEARCHES } from '@/store/useSearchStore'
+import { useSearchStore } from '@/store/useSearchStore'
 import { useAuthStore } from '@/store/useAuthStore'
-import { CATEGORIES } from '@/data/categories'
-import { PRODUCTS } from '@/data/products'
 
 const NAV_LINKS = [
   { label: 'Spare Parts', href: '/shop' },
@@ -36,13 +33,13 @@ const NAV_LINKS = [
   { label: 'Offers', href: '/offers' },
 ]
 
-export function Header() {
+export function Header({ categories }: { categories: Category[] }) {
   const router = useRouter()
   const items = useCartStore((s) => s.items)
   const couponCode = useCartStore((s) => s.couponCode)
+  const serverTotals = useCartStore((s) => s.totals)
   const setDrawerOpen = useCartStore((s) => s.setDrawerOpen)
   const wishlistCount = useWishlistStore((s) => s.productIds.length)
-  const bikes = useGarageStore((s) => s.bikes)
   const recentSearches = useSearchStore((s) => s.recentSearches)
   const addRecentSearch = useSearchStore((s) => s.addRecentSearch)
   const deliveryLocation = useSearchStore((s) => s.deliveryLocation)
@@ -51,15 +48,17 @@ export function Header() {
   const user = useAuthStore((s) => s.user)
 
   const [query, setQuery] = useState('')
+  const [suggestions, setSuggestions] = useState<Product[]>([])
+  const [searchLoading, setSearchLoading] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [megaOpen, setMegaOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [locationOpen, setLocationOpen] = useState(false)
   const [pinInput, setPinInput] = useState(deliveryPincode)
+  const [pinChecking, setPinChecking] = useState(false)
   const searchRef = useRef<HTMLDivElement>(null)
 
-  const primaryBike = getPrimaryBikeFromList(bikes)
-  const { itemCount } = calculateCartTotals(items, couponCode)
+  const { itemCount } = calculateCartTotals(items, couponCode, serverTotals)
 
   useEffect(() => {
     setPinInput(deliveryPincode)
@@ -75,17 +74,58 @@ export function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const suggestions = query.trim()
-    ? PRODUCTS.filter(
-        (p) =>
-          p.name.toLowerCase().includes(query.toLowerCase()) ||
-          p.sku.toLowerCase().includes(query.toLowerCase()) ||
-          (p.oemPartNumber && p.oemPartNumber.toLowerCase().includes(query.toLowerCase())) ||
-          p.compatibleBikes.some((b) =>
-            `${b.brandName} ${b.modelName}`.toLowerCase().includes(query.toLowerCase())
-          )
-      ).slice(0, 5)
-    : []
+  useEffect(() => {
+    const trimmed = query.trim()
+    if (!trimmed) {
+      setSuggestions([])
+      return
+    }
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      setSearchLoading(true)
+      try {
+        const res = await fetch(`/api/catalog/products?q=${encodeURIComponent(trimmed)}`, {
+          signal: controller.signal,
+        })
+        if (res.ok) {
+          const data = await res.json()
+          setSuggestions(Array.isArray(data.products) ? data.products.slice(0, 5) : [])
+        }
+      } catch {
+        // aborted or transient
+      } finally {
+        setSearchLoading(false)
+      }
+    }, 180)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query])
+
+  const handleApplyPincode = async () => {
+    const clean = pinInput.trim()
+    if (!/^\d{6}$/.test(clean)) {
+      toast.error('Please enter a valid 6-digit PIN code')
+      return
+    }
+    setPinChecking(true)
+    try {
+      const res = await fetch(`/api/pincode?code=${encodeURIComponent(clean)}`)
+      const data = await res.json()
+      if (!res.ok || !data.serviceable) {
+        toast.error(data.error || 'PIN code is not serviceable')
+        return
+      }
+      setDeliveryLocation(data.hubCity || data.city || 'India', clean)
+      setLocationOpen(false)
+      toast.success(data.etaText || `Delivery set to ${clean}`)
+    } catch {
+      toast.error('Unable to verify PIN code')
+    } finally {
+      setPinChecking(false)
+    }
+  }
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -97,7 +137,6 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 w-full bg-dark text-white shadow-md">
-      {/* Row 1: Brand, Location, Garage, Account, Wishlist, Cart */}
       <div className="border-b border-dark-tertiary">
         <div className="container-main flex h-14 items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -118,7 +157,6 @@ export function Header() {
               </span>
             </Link>
 
-            {/* Delivery Location */}
             <div className="relative hidden md:block">
               <button
                 type="button"
@@ -127,32 +165,34 @@ export function Header() {
               >
                 <MapPin className="h-3.5 w-3.5 text-primary" />
                 <span>
-                  Deliver to <strong className="text-white">{deliveryLocation}</strong> ({deliveryPincode})
+                  {deliveryPincode ? (
+                    <>
+                      Deliver to <strong className="text-white">{deliveryLocation}</strong> ({deliveryPincode})
+                    </>
+                  ) : (
+                    'Set delivery PIN'
+                  )}
                 </span>
               </button>
               {locationOpen && (
                 <div className="absolute left-0 top-full mt-2 w-64 rounded-card border border-dark-tertiary bg-dark-secondary p-3 shadow-xl z-50">
-                  <p className="mb-2 text-xs font-medium text-white">Update Delivery PIN Code</p>
+                  <p className="mb-2 text-xs font-medium text-white">Enter Delivery PIN Code</p>
                   <div className="flex gap-2">
                     <input
                       type="text"
                       maxLength={6}
                       value={pinInput}
                       onChange={(e) => setPinInput(e.target.value)}
-                      placeholder="e.g. 560038"
+                      placeholder="6-digit PIN"
                       className="w-full rounded-button border border-dark-tertiary bg-dark px-2.5 py-1.5 text-xs text-white focus:border-primary focus:outline-none"
                     />
                     <button
                       type="button"
-                      onClick={() => {
-                        if (/^\d{6}$/.test(pinInput.trim())) {
-                          setDeliveryLocation('India', pinInput.trim())
-                          setLocationOpen(false)
-                        }
-                      }}
+                      disabled={pinChecking}
+                      onClick={handleApplyPincode}
                       className="btn-primary px-3 py-1.5 text-xs"
                     >
-                      Apply
+                      {pinChecking ? '...' : 'Apply'}
                     </button>
                   </div>
                 </div>
@@ -160,7 +200,6 @@ export function Header() {
             </div>
           </div>
 
-          {/* Inline Search Bar (Desktop) */}
           <div className="hidden lg:block flex-1 max-w-md mx-2" ref={searchRef}>
             <form onSubmit={handleSearchSubmit} className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-secondary" />
@@ -187,9 +226,9 @@ export function Header() {
                   {query.trim() ? (
                     <div>
                       <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                        Matching Parts ({suggestions.length})
+                        {searchLoading ? 'Searching...' : `Matching Parts (${suggestions.length})`}
                       </p>
-                      {suggestions.length === 0 ? (
+                      {!searchLoading && suggestions.length === 0 ? (
                         <p className="py-3 text-sm text-text-secondary">
                           No parts found for &ldquo;{query}&rdquo;. Try searching by brand or SKU.
                         </p>
@@ -223,41 +262,41 @@ export function Header() {
                         <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-secondary">
                           <Clock className="h-3.5 w-3.5" /> Recent Searches
                         </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {recentSearches.map((item) => (
-                            <button
-                              key={item}
-                              type="button"
-                              onClick={() => {
-                                setQuery(item)
-                                setSearchOpen(false)
-                                router.push(`/search?q=${encodeURIComponent(item)}`)
-                              }}
-                              className="rounded-button bg-dark-tertiary px-2.5 py-1 text-xs text-white hover:bg-primary transition"
-                            >
-                              {item}
-                            </button>
-                          ))}
-                        </div>
+                        {recentSearches.length === 0 ? (
+                          <p className="text-xs text-text-secondary">Your recent searches will appear here.</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {recentSearches.map((item) => (
+                              <button
+                                key={item}
+                                type="button"
+                                onClick={() => {
+                                  setQuery(item)
+                                  setSearchOpen(false)
+                                  router.push(`/search?q=${encodeURIComponent(item)}`)
+                                }}
+                                className="rounded-button bg-dark-tertiary px-2.5 py-1 text-xs text-white hover:bg-primary transition"
+                              >
+                                {item}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div>
                         <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-text-secondary">
-                          <TrendingUp className="h-3.5 w-3.5 text-primary" /> Popular Searches
+                          <LayoutGrid className="h-3.5 w-3.5 text-primary" /> Top Categories
                         </p>
                         <div className="flex flex-wrap gap-1.5">
-                          {POPULAR_SEARCHES.map((item) => (
-                            <button
-                              key={item}
-                              type="button"
-                              onClick={() => {
-                                setQuery(item)
-                                setSearchOpen(false)
-                                router.push(`/search?q=${encodeURIComponent(item)}`)
-                              }}
+                          {categories.slice(0, 6).map((cat) => (
+                            <Link
+                              key={cat.id}
+                              href={`/categories/${cat.slug}`}
+                              onClick={() => setSearchOpen(false)}
                               className="rounded-button border border-dark-tertiary px-2.5 py-1 text-xs text-text-secondary hover:border-primary hover:text-white transition"
                             >
-                              {item}
-                            </button>
+                              {cat.name}
+                            </Link>
                           ))}
                         </div>
                       </div>
@@ -268,7 +307,6 @@ export function Header() {
             </form>
           </div>
 
-          {/* Right Actions */}
           <div className="flex items-center gap-1 sm:gap-3">
             <Link
               href={user ? '/account' : '/login'}
@@ -307,7 +345,6 @@ export function Header() {
         </div>
       </div>
 
-      {/* Row 2: Mobile Search Bar */}
       <div className="border-b border-dark-tertiary bg-dark py-1.5 lg:hidden">
         <div className="container-main">
           <form onSubmit={handleSearchSubmit} className="relative">
@@ -329,7 +366,6 @@ export function Header() {
         </div>
       </div>
 
-      {/* Row 3: Navigation + Mega Menu (Desktop) */}
       <nav className="hidden lg:block bg-dark-secondary border-b border-dark-tertiary">
         <div className="container-main flex h-11 items-center justify-between">
           <div className="flex items-center gap-1">
@@ -350,7 +386,7 @@ export function Header() {
               {megaOpen && (
                 <div className="absolute left-0 top-full w-[720px] rounded-b-card border border-dark-tertiary bg-dark-secondary p-5 shadow-2xl z-50">
                   <div className="grid grid-cols-4 gap-3">
-                    {CATEGORIES.map((cat) => (
+                    {categories.map((cat) => (
                       <Link
                         key={cat.id}
                         href={`/categories/${cat.slug}`}
@@ -379,7 +415,6 @@ export function Header() {
         </div>
       </nav>
 
-      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex bg-dark/70 backdrop-blur-sm lg:hidden">
           <div className="flex h-full w-72 flex-col bg-dark text-white shadow-2xl">

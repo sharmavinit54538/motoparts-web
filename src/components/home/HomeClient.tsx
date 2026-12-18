@@ -6,46 +6,63 @@ import Image from 'next/image'
 import { motion } from 'motion/react'
 import { ArrowRight, ShieldCheck, Wrench, Zap, Star, Mail } from 'lucide-react'
 import { toast } from 'sonner'
-import { Product } from '@/types'
-import { CATEGORIES } from '@/data/categories'
-import { PART_BRANDS } from '@/data/brands'
-import { PRODUCTS } from '@/data/products'
+import { Brand, Category, Product, ProductReview } from '@/types'
 import { useSearchStore } from '@/store/useSearchStore'
-import { BikeSelector } from '@/components/product/BikeSelector'
 import { CategoryCard } from '@/components/product/CategoryCard'
 import { ProductCard } from '@/components/product/ProductCard'
 import { QuickViewModal } from '@/components/product/QuickViewModal'
 
-export function HomeClient() {
+interface HomeClientProps {
+  products: Product[]
+  categories: Category[]
+  brands: Brand[]
+  topReview?: ProductReview | null
+}
+
+export function HomeClient({ products, categories, brands, topReview }: HomeClientProps) {
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
   const [newsletterEmail, setNewsletterEmail] = useState('')
-  const [heroSrc, setHeroSrc] = useState(
-    'https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=1200&h=750&fit=crop'
-  )
+  const [submitting, setSubmitting] = useState(false)
   const recentlyViewedIds = useSearchStore((s) => s.recentlyViewedIds)
 
-  const trendingProducts = PRODUCTS.filter((p) => p.isFeatured).slice(0, 4)
-  const bestSellers = PRODUCTS.filter((p) => p.isBestSeller).slice(0, 4)
-  const oemParts = PRODUCTS.filter((p) => p.isOEM).slice(0, 4)
-  const dealsOfDay = PRODUCTS.filter((p) => p.discount >= 12).slice(0, 4)
+  const trendingProducts = products.filter((p) => p.isFeatured).slice(0, 4)
+  const bestSellers = products.filter((p) => p.isBestSeller).slice(0, 4)
+  const oemParts = products.filter((p) => p.isOEM).slice(0, 4)
+  const dealsOfDay = products.filter((p) => p.discount >= 12).slice(0, 4)
   const recentlyViewed = recentlyViewedIds
-    .map((id) => PRODUCTS.find((p) => p.id === id))
+    .map((id) => products.find((p) => p.id === id))
     .filter((p): p is Product => Boolean(p))
     .slice(0, 4)
 
-  const handleNewsletter = (e: React.FormEvent) => {
+  const handleNewsletter = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newsletterEmail.includes('@')) {
       toast.error('Please enter a valid email address')
       return
     }
-    toast.success('Subscribed to MOTOPARTS rider updates & deals!')
-    setNewsletterEmail('')
+    setSubmitting(true)
+    try {
+      const res = await fetch('/api/newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: newsletterEmail }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        toast.error(data.error || 'Could not subscribe')
+        return
+      }
+      toast.success(data.message || 'Subscribed!')
+      setNewsletterEmail('')
+    } catch {
+      toast.error('Network error while subscribing')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
     <>
-      {/* Hero Section */}
       <section className="relative overflow-hidden bg-dark text-white">
         <div className="container-main grid grid-cols-1 items-center gap-8 py-10 md:py-14 lg:grid-cols-12 lg:py-16">
           <motion.div
@@ -68,6 +85,12 @@ export function HomeClient() {
                 Explore Spare Parts
                 <ArrowRight className="h-4 w-4" />
               </Link>
+              <Link
+                href="/shop-by-bike"
+                className="btn border border-dark-tertiary bg-dark-secondary px-6 py-3 text-sm font-semibold text-white hover:border-primary transition"
+              >
+                Shop by Bike
+              </Link>
             </div>
           </motion.div>
 
@@ -79,18 +102,17 @@ export function HomeClient() {
           >
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-card border border-dark-tertiary bg-dark-secondary shadow-2xl">
               <Image
-                src={heroSrc}
-                alt="Premium motorcycle in dark industrial garage"
+                src="/images/hero-motorcycle.svg"
+                alt="Motorcycle spare parts and performance engineering"
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                onError={() => setHeroSrc('/images/engine.svg')}
                 className="object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-dark/70 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-xs text-white/90">
                 <span className="rounded bg-dark/80 px-2.5 py-1 font-medium backdrop-blur-sm">
-                  50,000+ OEM &amp; Performance SKUs
+                  {products.length} Live Catalog SKUs
                 </span>
                 <span className="rounded bg-primary px-2.5 py-1 font-semibold">
                   100% Fitment Guarantee
@@ -101,7 +123,6 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* Shop by Category */}
       <section className="section bg-light">
         <div className="container-main">
           <div className="mb-6 flex items-end justify-between">
@@ -110,7 +131,7 @@ export function HomeClient() {
                 Shop by Category
               </h2>
               <p className="mt-1 text-sm text-text-secondary">
-                Browse {CATEGORIES.length} specialized motorcycle spare part categories
+                Browse {categories.length} specialized motorcycle spare part categories
               </p>
             </div>
             <Link
@@ -121,14 +142,13 @@ export function HomeClient() {
             </Link>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-8">
-            {CATEGORIES.slice(0, 8).map((cat) => (
+            {categories.slice(0, 8).map((cat) => (
               <CategoryCard key={cat.id} category={cat} />
             ))}
           </div>
         </div>
       </section>
 
-      {/* Trending Spare Parts */}
       <section className="pb-12 bg-light">
         <div className="container-main">
           <div className="mb-6 flex items-end justify-between">
@@ -137,7 +157,7 @@ export function HomeClient() {
                 Trending Spare Parts
               </h2>
               <p className="mt-1 text-sm text-text-secondary">
-                Most-ordered components by Indian riders this week
+                Featured OEM and performance components in stock
               </p>
             </div>
             <Link href="/shop" className="text-sm font-semibold text-primary hover:underline">
@@ -152,7 +172,6 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* Promotional Banner */}
       <section className="bg-dark py-10 text-white">
         <div className="container-main flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
           <div>
@@ -172,7 +191,6 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* Best Sellers */}
       <section className="section bg-light">
         <div className="container-main">
           <div className="mb-6 flex items-end justify-between">
@@ -191,7 +209,6 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* Genuine OEM Parts */}
       <section className="pb-12 bg-light">
         <div className="container-main">
           <div className="mb-6 flex items-end justify-between">
@@ -210,7 +227,6 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* Deals of the Day */}
       <section className="pb-12 bg-light">
         <div className="container-main">
           <div className="mb-6 flex items-end justify-between">
@@ -229,7 +245,6 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* Shop by Popular Brands */}
       <section className="py-12 bg-light-white border-y border-border">
         <div className="container-main">
           <div className="mb-6 flex items-end justify-between">
@@ -241,7 +256,7 @@ export function HomeClient() {
             </Link>
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
-            {PART_BRANDS.slice(0, 6).map((brand) => (
+            {brands.slice(0, 6).map((brand) => (
               <Link
                 key={brand.id}
                 href={`/brands/${brand.id}`}
@@ -255,7 +270,6 @@ export function HomeClient() {
         </div>
       </section>
 
-      {/* Recently Viewed */}
       {recentlyViewed.length > 0 && (
         <section className="section bg-light">
           <div className="container-main">
@@ -271,7 +285,6 @@ export function HomeClient() {
         </section>
       )}
 
-      {/* Why Choose MOTOPARTS & Testimonials */}
       <section className="py-12 bg-light-white border-t border-border">
         <div className="container-main grid grid-cols-1 gap-8 lg:grid-cols-2">
           <div>
@@ -283,43 +296,65 @@ export function HomeClient() {
                 <ShieldCheck className="h-6 w-6 shrink-0 text-primary" />
                 <div>
                   <h3 className="font-semibold text-text-primary">Verified OEM &amp; Aftermarket</h3>
-                  <p className="text-sm text-text-secondary">Direct sourcing from authorized distributors with batch traceability.</p>
+                  <p className="text-sm text-text-secondary">
+                    Direct sourcing from authorized distributors with batch traceability.
+                  </p>
                 </div>
               </div>
               <div className="flex gap-3">
                 <Wrench className="h-6 w-6 shrink-0 text-primary" />
                 <div>
                   <h3 className="font-semibold text-text-primary">Exact Bike Fitment Engine</h3>
-                  <p className="text-sm text-text-secondary">Save your motorcycle to My Garage and shop with zero guesswork.</p>
+                  <p className="text-sm text-text-secondary">
+                    Save your motorcycle to My Garage and shop with zero guesswork.
+                  </p>
                 </div>
               </div>
               <div className="flex gap-3">
                 <Zap className="h-6 w-6 shrink-0 text-primary" />
                 <div>
                   <h3 className="font-semibold text-text-primary">Same-Day Dispatch</h3>
-                  <p className="text-sm text-text-secondary">Orders placed before 4 PM ship the same day from 4 regional hubs.</p>
+                  <p className="text-sm text-text-secondary">
+                    Orders placed before 4 PM ship the same day from 4 regional hubs.
+                  </p>
                 </div>
               </div>
             </div>
           </div>
 
           <div className="rounded-card border border-border bg-light p-6">
-            <div className="flex items-center gap-1 text-primary">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Star key={i} className="h-4 w-4 fill-current" />
-              ))}
-            </div>
-            <p className="mt-3 text-base font-medium text-text-primary">
-              &ldquo;Ordered Brembo SA pads and Motul 7100 for my 390 Duke. Delivered to Pune in 36 hours with genuine hologram seals. Easily the cleanest spare parts platform in India.&rdquo;
-            </p>
-            <p className="mt-3 text-xs font-semibold text-text-secondary">
-              — Rohan Verma, KTM 390 Duke Rider
-            </p>
+            {topReview ? (
+              <>
+                <div className="flex items-center gap-1 text-primary">
+                  {Array.from({ length: topReview.rating }).map((_, i) => (
+                    <Star key={i} className="h-4 w-4 fill-current" />
+                  ))}
+                </div>
+                <p className="mt-3 text-base font-medium text-text-primary">&ldquo;{topReview.comment}&rdquo;</p>
+                <p className="mt-3 text-xs font-semibold text-text-secondary">— {topReview.userName}</p>
+              </>
+            ) : (
+              <>
+                <h3 className="font-heading text-lg font-bold uppercase text-text-primary">
+                  Garage Fitment &amp; Support
+                </h3>
+                <p className="mt-2 text-sm text-text-secondary leading-relaxed">
+                  Add your motorcycle to <Link href="/garage" className="font-semibold text-primary hover:underline">My Garage</Link> to automatically check part compatibility across {products.length} catalog SKUs, or explore parts visually by assembly zone.
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Link href="/garage" className="btn-primary px-4 py-2 text-xs">
+                    Open My Garage
+                  </Link>
+                  <Link href="/shop-by-bike" className="btn-outline px-4 py-2 text-xs">
+                    Select Motorcycle
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Newsletter */}
       <section className="bg-dark-secondary py-10 text-white border-t border-dark-tertiary">
         <div className="container-main flex flex-col items-center justify-between gap-4 md:flex-row">
           <div className="flex items-center gap-3">
@@ -337,8 +372,8 @@ export function HomeClient() {
               placeholder="Enter your email"
               className="w-full rounded-button border border-dark-tertiary bg-dark px-4 py-2.5 text-sm text-white placeholder:text-text-secondary focus:border-primary focus:outline-none"
             />
-            <button type="submit" className="btn-primary shrink-0 px-5">
-              Subscribe
+            <button type="submit" disabled={submitting} className="btn-primary shrink-0 px-5">
+              {submitting ? 'Saving...' : 'Subscribe'}
             </button>
           </form>
         </div>

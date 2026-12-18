@@ -2,11 +2,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowRight } from 'lucide-react'
 import { Category } from '@/types'
-import { PRODUCTS } from '@/data/products'
-import { matchesCategory } from '@/lib/catalog'
 
 export function CategoryCard({ category }: { category: Category }) {
-  const actualCount = PRODUCTS.filter((p) => matchesCategory(p, category.id)).length
   return (
     <Link
       href={`/categories/${category.slug}`}
@@ -22,7 +19,7 @@ export function CategoryCard({ category }: { category: Category }) {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-dark/70 via-dark/10 to-transparent" />
         <span className="absolute bottom-2.5 left-3 rounded bg-dark/80 px-2 py-0.5 text-[11px] font-medium text-white">
-          {actualCount} {actualCount === 1 ? 'Part' : 'Parts'}
+          {category.productCount} {category.productCount === 1 ? 'Part' : 'Parts'}
         </span>
       </div>
       <div className="flex items-center justify-between p-3">

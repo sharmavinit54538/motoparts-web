@@ -36,16 +36,17 @@ export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCa
     return match ? match.compatibility : ('unverified' as const)
   })()
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault()
     if (isOutOfStock) return
-    addItem(product, 1)
-    toast.success(`Added ${product.name} to cart`)
+    const res = await addItem(product, 1)
+    if (res.ok) toast.success(`Added ${product.name} to cart`)
+    else toast.error(res.error || 'Could not add item to cart')
   }
 
-  const handleWishlist = (e: React.MouseEvent) => {
+  const handleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault()
-    const added = toggleWishlist(product.id)
+    const added = await toggleWishlist(product.id)
     toast(added ? 'Saved to wishlist' : 'Removed from wishlist')
   }
 

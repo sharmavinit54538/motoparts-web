@@ -1,5 +1,13 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { ProductCatalogClient } from '@/components/product/ProductCatalogClient'
+import {
+  getAllBikeBrands,
+  getAllCategories,
+  getAllPartBrands,
+  getAllProducts,
+} from '@/lib/catalog-server'
+
+export const dynamic = 'force-dynamic'
 
 const VALID_TYPES = new Set(['all', 'oem', 'aftermarket'])
 const VALID_SORTS = new Set(['featured', 'price-asc', 'price-desc', 'rating', 'newest'])
@@ -44,6 +52,10 @@ export default function ShopPage({
     <StorefrontShell>
       <ProductCatalogClient
         key={filterKey}
+        products={getAllProducts()}
+        categories={getAllCategories()}
+        brands={getAllPartBrands()}
+        bikeBrands={getAllBikeBrands()}
         title={title}
         initialBikeBrand={initialBikeBrand}
         initialBikeModel={initialBikeModel}

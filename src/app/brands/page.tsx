@@ -1,9 +1,13 @@
 import Link from 'next/link'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
-import { PART_BRANDS } from '@/data/brands'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
+import { getAllPartBrands } from '@/lib/catalog-server'
+
+export const dynamic = 'force-dynamic'
 
 export default function BrandsPage() {
+  const brands = getAllPartBrands()
+
   return (
     <StorefrontShell>
       <div className="container-main py-8 md:py-12">
@@ -16,7 +20,7 @@ export default function BrandsPage() {
         </p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-          {PART_BRANDS.map((brand) => (
+          {brands.map((brand) => (
             <Link
               key={brand.id}
               href={`/brands/${brand.id}`}

@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { Product } from '@/types'
 import { useCartStore } from '@/store/useCartStore'
 import { useWishlistStore } from '@/store/useWishlistStore'
+import { useGarageStore, getPrimaryBikeFromList } from '@/store/useGarageStore'
 import { PriceDisplay } from '@/components/ui/PriceDisplay'
 import { RatingDisplay } from '@/components/ui/RatingDisplay'
 import { CompatibilityIndicator } from '@/components/ui/CompatibilityIndicator'
@@ -20,10 +21,19 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
   const addItem = useCartStore((s) => s.addItem)
   const productIds = useWishlistStore((s) => s.productIds)
   const toggleWishlist = useWishlistStore((s) => s.toggleWishlist)
+  const bikes = useGarageStore((s) => s.bikes)
+  const primaryBike = getPrimaryBikeFromList(bikes)
 
   if (!product) return null
 
   const wishlisted = productIds.includes(product.id)
+  const compatibilityStatus = (() => {
+    if (!primaryBike) return 'unverified' as const
+    const match = product.compatibleBikes.find(
+      (b) => b.brandId === primaryBike.brandId && b.modelId === primaryBike.modelId
+    )
+    return match ? match.compatibility : ('unverified' as const)
+  })()
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-dark/70 p-4 backdrop-blur-sm">
@@ -53,13 +63,15 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                 <span className="badge-primary">{product.isOEM ? 'OEM Genuine' : 'Aftermarket'}</span>
                 <span className="text-xs text-text-secondary">SKU: {product.sku}</span>
               </div>
-              <h3 className="mt-2 font-heading text-xl font-bold text-text-primary">
-                {product.name}
-              </h3>
+              <h3 className="mt-2 font-heading text-xl font-bold text-text-primary">{product.name}</h3>
               <p className="mt-1 text-xs font-medium text-text-secondary">{product.brandName}</p>
               <div className="mt-2 flex items-center gap-3">
                 <RatingDisplay rating={product.rating} reviewCount={product.reviewCount} />
-                <CompatibilityIndicator status="confirmed" compact />
+                <CompatibilityIndicator
+                  status={compatibilityStatus}
+                  bikeName={primaryBike ? `${primaryBike.brandName} ${primaryBike.modelName}` : undefined}
+                  compact
+                />
               </div>
               <div className="mt-3">
                 <PriceDisplay
@@ -69,9 +81,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                   size="lg"
                 />
               </div>
-              <p className="mt-3 text-sm text-text-secondary leading-relaxed">
-                {product.shortDescription}
-              </p>
+              <p className="mt-3 text-sm text-text-secondary leading-relaxed">{product.shortDescription}</p>
             </div>
 
             <div className="mt-5 space-y-2.5">
@@ -79,10 +89,14 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                 <button
                   type="button"
                   disabled={product.stock <= 0}
-                  onClick={() => {
-                    addItem(product, 1)
-                    toast.success(`Added ${product.name} to cart`)
-                    onClose()
+                  onClick={async () => {
+                    const res = await addItem(product, 1)
+                    if (res.ok) {
+                      toast.success(`Added ${product.name} to cart`)
+                      onClose()
+                    } else {
+                      toast.error(res.error || 'Failed to add to cart')
+                    }
                   }}
                   className="btn-primary flex-1"
                 >
@@ -91,8 +105,8 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    const added = toggleWishlist(product.id)
+                  onClick={async () => {
+                    const added = await toggleWishlist(product.id)
                     toast(added ? 'Saved to wishlist' : 'Removed from wishlist')
                   }}
                   aria-label="Wishlist"
