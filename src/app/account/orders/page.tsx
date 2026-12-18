@@ -92,8 +92,12 @@ export default function OrdersPage() {
 
             {filtered.length === 0 ? (
               <EmptyState
-                title="No orders found"
-                description="Try changing your status filter or search query."
+                title={orders.length === 0 ? 'No orders placed yet' : 'No matching orders'}
+                description={
+                  orders.length === 0
+                    ? 'Once you complete an order, its live status and tracking updates will appear here.'
+                    : 'Try changing your status filter or search query.'
+                }
                 actionLabel="Shop Spare Parts"
                 actionHref="/shop"
               />

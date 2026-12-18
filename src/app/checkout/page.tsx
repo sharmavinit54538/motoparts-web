@@ -18,17 +18,20 @@ export default function CheckoutPage() {
   const router = useRouter()
   const items = useCartStore((s) => s.items)
   const couponCode = useCartStore((s) => s.couponCode)
-  const clearCart = useCartStore((s) => s.clearCart)
+  const serverTotals = useCartStore((s) => s.totals)
+  const freeShippingThreshold = useCartStore((s) => s.freeShippingThreshold)
+  const fetchCart = useCartStore((s) => s.fetchCart)
   const user = useAuthStore((s) => s.user)
   const addresses = useAuthStore((s) => s.addresses)
   const addAddress = useAuthStore((s) => s.addAddress)
-  const placeOrder = useAuthStore((s) => s.placeOrder)
+  const addPlacedOrder = useAuthStore((s) => s.addPlacedOrder)
 
   const [step, setStep] = useState(0)
-  const [contactName, setContactName] = useState(user?.name || 'Aarav Sharma')
-  const [contactEmail, setContactEmail] = useState(user?.email || 'aarav.sharma@example.in')
-  const [contactPhone, setContactPhone] = useState(user?.phone || '+91 98100 12345')
+  const [contactName, setContactName] = useState(user?.name || '')
+  const [contactEmail, setContactEmail] = useState(user?.email || '')
+  const [contactPhone, setContactPhone] = useState(user?.phone || '')
   const [selectedAddressId, setSelectedAddressId] = useState(addresses[0]?.id || '')
+  const [guestAddress, setGuestAddress] = useState<Address | null>(null)
   const [showNewAddr, setShowNewAddr] = useState(addresses.length === 0)
   const contactDirtyRef = useRef(false)
   const addressDirtyRef = useRef(false)
@@ -38,7 +41,8 @@ export default function CheckoutPage() {
   const [newPin, setNewPin] = useState('')
   const [deliveryMethod, setDeliveryMethod] = useState<'standard' | 'express'>('express')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('upi')
-  const [upiId, setUpiId] = useState('rider@okicici')
+  const [upiId, setUpiId] = useState('')
+  const [placingOrder, setPlacingOrder] = useState(false)
 
   useEffect(() => {
     if (!contactDirtyRef.current && user) {
@@ -60,23 +64,15 @@ export default function CheckoutPage() {
     }
   }, [addresses, selectedAddressId])
 
-  const { subtotal, discount, shipping, tax } = calculateCartTotals(items, couponCode)
-  const extraShipping = deliveryMethod === 'express' && shipping === 0 ? 0 : deliveryMethod === 'express' ? 149 : shipping
+  const { subtotal, discount } = calculateCartTotals(items, couponCode, serverTotals)
+  const isFreeShipping = subtotal >= freeShippingThreshold
+  const extraShipping = isFreeShipping ? 0 : deliveryMethod === 'express' ? 149 : 99
+  const tax = Math.round(Math.max(0, subtotal - discount) * 0.18)
   const finalTotal = Math.max(0, subtotal - discount + extraShipping + tax)
 
-  const selectedAddress: Address = addresses.find((a) => a.id === selectedAddressId) ||
-    addresses[0] || {
-      id: 'addr-temp',
-      userId: user?.id || 'guest',
-      type: 'home',
-      name: contactName,
-      phone: contactPhone,
-      addressLine1: newLine1 || '42, 100 Feet Road, Indiranagar',
-      city: newCity || 'Bengaluru',
-      state: newState || 'Karnataka',
-      pincode: newPin || '560038',
-      isDefault: true,
-    }
+  const allAddresses = guestAddress ? [guestAddress, ...addresses] : addresses
+  const selectedAddress: Address | null =
+    allAddresses.find((a) => a.id === selectedAddressId) || allAddresses[0] || null
 
   if (items.length === 0) {
     return (
@@ -101,69 +97,140 @@ export default function CheckoutPage() {
     setStep(1)
   }
 
-  const handleSaveNewAddress = (e: React.FormEvent) => {
-    e.preventDefault()
+  const buildFormAddress = (): Address | null => {
     if (!newLine1.trim() || !newCity.trim() || !newState.trim() || !/^\d{6}$/.test(newPin.trim())) {
-      toast.error('Please fill complete address and 6-digit PIN code')
-      return
+      return null
     }
-    const created = addAddress({
+    return {
+      id: `addr-checkout-${Date.now()}`,
+      userId: user?.id || 'guest',
       type: 'home',
-      name: contactName,
-      phone: contactPhone,
+      name: contactName.trim(),
+      phone: contactPhone.trim(),
       addressLine1: newLine1.trim(),
       city: newCity.trim(),
       state: newState.trim(),
       pincode: newPin.trim(),
-      isDefault: addresses.length === 0,
-    })
-    addressDirtyRef.current = true
-    setSelectedAddressId(created.id)
+      isDefault: allAddresses.length === 0,
+    }
+  }
+
+  const handleSaveNewAddress = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const draft = buildFormAddress()
+    if (!draft) {
+      toast.error('Please fill complete address and 6-digit PIN code')
+      return
+    }
+    if (user) {
+      const res = await addAddress({
+        type: 'home',
+        name: contactName.trim(),
+        phone: contactPhone.trim(),
+        addressLine1: draft.addressLine1,
+        city: draft.city,
+        state: draft.state,
+        pincode: draft.pincode,
+        isDefault: addresses.length === 0,
+      })
+      if (!res.ok || !res.address) {
+        toast.error(res.error || 'Could not save delivery address')
+        return
+      }
+      addressDirtyRef.current = true
+      setSelectedAddressId(res.address.id)
+    } else {
+      addressDirtyRef.current = true
+      setGuestAddress(draft)
+      setSelectedAddressId(draft.id)
+    }
     setNewLine1('')
     setNewCity('')
     setNewState('')
     setNewPin('')
-    toast.success('Delivery address added')
+    toast.success('Delivery address selected')
     setShowNewAddr(false)
   }
 
-  const handlePlaceOrder = () => {
-    const orderId = `ORD-2026-${Math.floor(1000 + Math.random() * 9000)}`
-    placeOrder({
-      id: orderId,
-      userId: user?.id || 'guest',
-      items: items.map((i) => ({
-        id: i.id,
-        productId: i.productId,
-        productName: i.product.name,
-        productImage: i.product.images[0],
-        brandName: i.product.brandName,
-        quantity: i.quantity,
-        price: i.product.price,
-        total: i.product.price * i.quantity,
-      })),
-      subtotal,
-      discount,
-      shipping: extraShipping,
-      tax,
-      total: finalTotal,
-      status: 'confirmed',
-      paymentMethod,
-      paymentStatus: paymentMethod === 'cod' ? 'pending' : 'paid',
-      shippingAddress: selectedAddress,
-      billingAddress: selectedAddress,
-      trackingNumber: `BD${Math.floor(800000 + Math.random() * 99999)}IN`,
-      estimatedDelivery: new Date(Date.now() + 3 * 86400000),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      timeline: [
-        { id: 't1', status: 'pending', title: 'Order Placed', description: 'Order received at MOTOPARTS', timestamp: new Date(), completed: true },
-        { id: 't2', status: 'confirmed', title: 'Order Confirmed', description: 'Ready for dispatch', timestamp: new Date(), completed: true },
-      ],
-    })
-    clearCart()
-    toast.success('Order placed successfully!')
-    router.push(`/order-confirmation?orderId=${orderId}`)
+  const handleAddressNext = async () => {
+    if (selectedAddress && !showNewAddr) {
+      setStep(2)
+      return
+    }
+    const draft = buildFormAddress()
+    if (draft) {
+      if (user) {
+        const res = await addAddress({
+          type: 'home',
+          name: contactName.trim(),
+          phone: contactPhone.trim(),
+          addressLine1: draft.addressLine1,
+          city: draft.city,
+          state: draft.state,
+          pincode: draft.pincode,
+          isDefault: addresses.length === 0,
+        })
+        if (!res.ok || !res.address) {
+          toast.error(res.error || 'Could not save delivery address')
+          return
+        }
+        setSelectedAddressId(res.address.id)
+      } else {
+        setGuestAddress(draft)
+        setSelectedAddressId(draft.id)
+      }
+      addressDirtyRef.current = true
+      setShowNewAddr(false)
+      setStep(2)
+      return
+    }
+    if (selectedAddress) {
+      setStep(2)
+      return
+    }
+    toast.error('Please enter and save a valid delivery address')
+  }
+
+  const handlePlaceOrder = async () => {
+    if (!selectedAddress) {
+      toast.error('Please select a delivery address first')
+      setStep(1)
+      return
+    }
+    if (paymentMethod === 'upi' && !upiId.trim().includes('@')) {
+      toast.error('Please enter a valid UPI ID')
+      setStep(3)
+      return
+    }
+    setPlacingOrder(true)
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shippingAddress: {
+            ...selectedAddress,
+            name: contactName.trim() || selectedAddress.name,
+            phone: contactPhone.trim() || selectedAddress.phone,
+          },
+          deliveryMethod,
+          paymentMethod,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.order) {
+        toast.error(data.error || 'Failed to place order')
+        return
+      }
+      addPlacedOrder(data.order)
+      await fetchCart()
+      toast.success('Order placed successfully!')
+      router.push(`/order-confirmation?orderId=${encodeURIComponent(data.order.id)}`)
+    } catch {
+      toast.error('Network error while placing order')
+    } finally {
+      setPlacingOrder(false)
+    }
   }
 
   return (
@@ -262,20 +329,21 @@ export default function CheckoutPage() {
                   )}
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {addresses.map((addr) => (
+                    {allAddresses.map((addr) => (
                       <label
                         key={addr.id}
                         className={`cursor-pointer rounded-card border-2 p-4 transition ${
-                          selectedAddress.id === addr.id ? 'border-primary bg-primary/5' : 'border-border'
+                          selectedAddress?.id === addr.id ? 'border-primary bg-primary/5' : 'border-border'
                         }`}
                       >
                         <input
                           type="radio"
                           name="address"
-                          checked={selectedAddress.id === addr.id}
+                          checked={selectedAddress?.id === addr.id}
                           onChange={() => {
                             addressDirtyRef.current = true
                             setSelectedAddressId(addr.id)
+                            setShowNewAddr(false)
                           }}
                           className="sr-only"
                         />
@@ -288,7 +356,7 @@ export default function CheckoutPage() {
                   </div>
                   <div className="flex gap-3">
                     <button type="button" onClick={() => setStep(0)} className="btn-outline">Back</button>
-                    <button type="button" onClick={() => setStep(2)} className="btn-primary">Continue to Delivery</button>
+                    <button type="button" onClick={handleAddressNext} className="btn-primary">Continue to Delivery</button>
                   </div>
                 </div>
               )}
@@ -301,9 +369,9 @@ export default function CheckoutPage() {
                       <input type="radio" name="del" checked={deliveryMethod === 'express'} onChange={() => setDeliveryMethod('express')} className="sr-only" />
                       <div>
                         <p className="font-semibold text-sm">Express Air Dispatch (1–2 Days)</p>
-                        <p className="text-xs text-text-secondary">Priority handling via BlueDart Air</p>
+                        <p className="text-xs text-text-secondary">Priority air-freight dispatch</p>
                       </div>
-                      <span className="font-bold text-sm">{shipping === 0 ? 'FREE' : '₹149'}</span>
+                      <span className="font-bold text-sm">{isFreeShipping ? 'FREE' : '₹149'}</span>
                     </label>
                     <label className={`flex cursor-pointer items-center justify-between rounded-card border-2 p-4 ${deliveryMethod === 'standard' ? 'border-primary bg-primary/5' : 'border-border'}`}>
                       <input type="radio" name="del" checked={deliveryMethod === 'standard'} onChange={() => setDeliveryMethod('standard')} className="sr-only" />
@@ -311,7 +379,7 @@ export default function CheckoutPage() {
                         <p className="font-semibold text-sm">Standard Surface Shipping (3–5 Days)</p>
                         <p className="text-xs text-text-secondary">Tracked road courier</p>
                       </div>
-                      <span className="font-bold text-sm">{shipping === 0 ? 'FREE' : '₹99'}</span>
+                      <span className="font-bold text-sm">{isFreeShipping ? 'FREE' : '₹99'}</span>
                     </label>
                   </div>
                   <div className="flex gap-3">
@@ -323,11 +391,11 @@ export default function CheckoutPage() {
 
               {step === 3 && (
                 <div className="space-y-4">
-                  <h2 className="font-heading text-xl font-bold uppercase">4. Payment Method (Demo UI)</h2>
-                  <p className="text-xs text-text-secondary">Visual demonstration only — no real payment is processed.</p>
+                  <h2 className="font-heading text-xl font-bold uppercase">4. Payment Method</h2>
+                  <p className="text-xs text-text-secondary">Select how you would like to complete your order.</p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {[
-                      { id: 'upi', label: 'UPI (GPay / PhonePe / Paytm)', icon: Smartphone },
+                      { id: 'upi', label: 'UPI', icon: Smartphone },
                       { id: 'card', label: 'Credit / Debit Card', icon: CreditCard },
                       { id: 'netbanking', label: 'Net Banking', icon: Landmark },
                       { id: 'cod', label: 'Cash on Delivery', icon: Banknote },
@@ -355,30 +423,52 @@ export default function CheckoutPage() {
                   </div>
                   {paymentMethod === 'upi' && (
                     <div>
-                      <label className="mb-1 block text-xs font-medium text-text-secondary">UPI ID (Demo)</label>
-                      <input value={upiId} onChange={(e) => setUpiId(e.target.value)} className="input max-w-xs" />
+                      <label className="mb-1 block text-xs font-medium text-text-secondary">UPI ID</label>
+                      <input
+                        value={upiId}
+                        onChange={(e) => setUpiId(e.target.value)}
+                        placeholder="yourname@upi"
+                        className="input max-w-xs"
+                      />
                     </div>
                   )}
                   <div className="flex gap-3">
                     <button type="button" onClick={() => setStep(2)} className="btn-outline">Back</button>
-                    <button type="button" onClick={() => setStep(4)} className="btn-primary">Review Order</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (paymentMethod === 'upi' && !upiId.trim().includes('@')) {
+                          toast.error('Please enter a valid UPI ID')
+                          return
+                        }
+                        setStep(4)
+                      }}
+                      className="btn-primary"
+                    >
+                      Review Order
+                    </button>
                   </div>
                 </div>
               )}
 
-              {step === 4 && (
+              {step === 4 && selectedAddress && (
                 <div className="space-y-4">
                   <h2 className="font-heading text-xl font-bold uppercase">5. Review &amp; Confirm</h2>
                   <div className="rounded-button bg-light p-4 text-sm space-y-1">
                     <p><strong>Contact:</strong> {contactName} ({contactPhone})</p>
-                    <p><strong>Ship to:</strong> {selectedAddress.addressLine1}, {selectedAddress.city} - {selectedAddress.pincode}</p>
-                    <p><strong>Payment:</strong> {paymentMethod.toUpperCase()} (Simulated)</p>
+                    <p><strong>Ship to:</strong> {selectedAddress.addressLine1}, {selectedAddress.city}, {selectedAddress.state} - {selectedAddress.pincode}</p>
+                    <p><strong>Payment:</strong> {paymentMethod.toUpperCase()}</p>
                   </div>
                   <div className="flex gap-3">
                     <button type="button" onClick={() => setStep(3)} className="btn-outline">Back</button>
-                    <button type="button" onClick={handlePlaceOrder} className="btn-primary px-8">
+                    <button
+                      type="button"
+                      disabled={placingOrder}
+                      onClick={handlePlaceOrder}
+                      className="btn-primary px-8 disabled:opacity-60"
+                    >
                       <ShieldCheck className="h-4 w-4" />
-                      Place Order ({formatCurrency(finalTotal)})
+                      {placingOrder ? 'Placing Order...' : `Place Order (${formatCurrency(finalTotal)})`}
                     </button>
                   </div>
                 </div>

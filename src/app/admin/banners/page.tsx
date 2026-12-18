@@ -1,24 +1,36 @@
 'use client'
+
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminCrudTable } from '@/components/admin/AdminCrudTable'
 
-const BANNERS = [
-  { id: 'ban-1', title: 'Hero: Your Bike. Your Parts.', placement: 'Homepage Hero', status: 'Active' },
-  { id: 'ban-2', title: 'Interactive Parts Explorer', placement: 'Mid-Page Strip', status: 'Active' },
-  { id: 'ban-3', title: 'Track Day Brake Deals', placement: 'Offers Page', status: 'Scheduled' },
-]
+interface BannerRow {
+  id: string
+  title: string
+  placement: string
+  status: string
+}
 
 export default function AdminBannersPage() {
   return (
     <AdminShell title="Homepage Banner Management">
-      <AdminCrudTable
+      <AdminCrudTable<BannerRow>
         title="Banners"
-        rows={BANNERS}
+        resource="banners"
         onAddLabel="Add Banner"
         columns={[
           { key: 'title', label: 'Banner Title' },
           { key: 'placement', label: 'Placement' },
           { key: 'status', label: 'Status' },
+        ]}
+        createFields={[
+          { key: 'title', label: 'Banner Title', required: true },
+          { key: 'placement', label: 'Placement', required: true, defaultValue: 'Homepage Hero' },
+          { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Scheduled', 'Paused'], defaultValue: 'Active' },
+        ]}
+        editFields={[
+          { key: 'title', label: 'Banner Title', required: true },
+          { key: 'placement', label: 'Placement', required: true },
+          { key: 'status', label: 'Status', type: 'select', options: ['Active', 'Scheduled', 'Paused'] },
         ]}
       />
     </AdminShell>

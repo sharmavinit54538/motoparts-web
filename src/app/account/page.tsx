@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { Package, MapPin, RotateCcw, Bike, Heart, Headphones, LogOut, User } from 'lucide-react'
+import { toast } from 'sonner'
 import { useAuthStore } from '@/store/useAuthStore'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
@@ -10,13 +11,18 @@ export default function AccountPage() {
   const { user, orders, addresses, logout } = useAuthStore()
 
   const cards = [
-    { title: 'My Orders', desc: `${orders.length} orders placed`, href: '/account/orders', icon: Package },
-    { title: 'Saved Addresses', desc: `${addresses.length} delivery addresses`, href: '/account/addresses', icon: MapPin },
+    { title: 'My Orders', desc: `${orders.length} ${orders.length === 1 ? 'order' : 'orders'} placed`, href: '/account/orders', icon: Package },
+    { title: 'Saved Addresses', desc: `${addresses.length} delivery ${addresses.length === 1 ? 'address' : 'addresses'}`, href: '/account/addresses', icon: MapPin },
     { title: 'My Garage', desc: 'Manage saved motorcycles', href: '/garage', icon: Bike },
     { title: 'Wishlist', desc: 'Saved spare parts', href: '/wishlist', icon: Heart },
     { title: 'Returns & Refunds', desc: 'Track return requests', href: '/account/returns', icon: RotateCcw },
-    { title: 'Customer Support', desc: '24/7 rider help center', href: '/support', icon: Headphones },
+    { title: 'Customer Support', desc: 'Rider help center & warranty info', href: '/support', icon: Headphones },
   ]
+
+  const handleSignOut = async () => {
+    await logout()
+    toast.success('Signed out')
+  }
 
   return (
     <StorefrontShell>
@@ -30,19 +36,31 @@ export default function AccountPage() {
             </div>
             <div>
               <h1 className="font-heading text-2xl font-bold uppercase text-text-primary">
-                {user ? user.name : 'Guest Rider'}
+                {user ? user.name : 'Your Account'}
               </h1>
               <p className="text-sm text-text-secondary">
-                {user ? `${user.email} · ${user.phone}` : 'Sign in to sync your garage & orders'}
+                {user
+                  ? `${user.email}${user.phone ? ` · ${user.phone}` : ''}`
+                  : 'Sign in or register to save delivery addresses and sync your orders'}
               </p>
             </div>
           </div>
           {user ? (
-            <button type="button" onClick={logout} className="btn-outline text-xs">
-              <LogOut className="h-4 w-4" /> Sign Out
-            </button>
+            <div className="flex items-center gap-2">
+              {user.role === 'admin' && (
+                <Link href="/admin" className="btn-secondary text-xs">
+                  Admin Console
+                </Link>
+              )}
+              <button type="button" onClick={handleSignOut} className="btn-outline text-xs">
+                <LogOut className="h-4 w-4" /> Sign Out
+              </button>
+            </div>
           ) : (
-            <Link href="/login" className="btn-primary text-xs">Sign In</Link>
+            <div className="flex items-center gap-2">
+              <Link href="/login" className="btn-primary text-xs">Sign In</Link>
+              <Link href="/register" className="btn-outline text-xs">Create Account</Link>
+            </div>
           )}
         </div>
 

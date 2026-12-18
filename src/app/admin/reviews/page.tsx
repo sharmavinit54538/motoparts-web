@@ -1,15 +1,15 @@
 'use client'
+
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminCrudTable } from '@/components/admin/AdminCrudTable'
-import { MOCK_REVIEWS } from '@/data/admin'
+import { ProductReview } from '@/types'
 
 export default function AdminReviewsPage() {
   return (
     <AdminShell title="Reviews & Ratings">
-      <AdminCrudTable
+      <AdminCrudTable<ProductReview>
         title="Reviews"
-        rows={MOCK_REVIEWS}
-        onAddLabel="Moderate"
+        resource="reviews"
         columns={[
           { key: 'userName', label: 'Customer' },
           { key: 'rating', label: 'Rating' },

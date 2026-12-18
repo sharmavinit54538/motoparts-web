@@ -16,6 +16,8 @@ export default function CartPage() {
   const items = useCartStore((s) => s.items)
   const savedForLater = useCartStore((s) => s.savedForLater)
   const couponCode = useCartStore((s) => s.couponCode)
+  const freeShippingThreshold = useCartStore((s) => s.freeShippingThreshold)
+  const serverTotals = useCartStore((s) => s.totals)
   const updateQuantity = useCartStore((s) => s.updateQuantity)
   const removeItem = useCartStore((s) => s.removeItem)
   const saveForLater = useCartStore((s) => s.saveForLater)
@@ -26,12 +28,13 @@ export default function CartPage() {
   const [couponInput, setCouponInput] = useState('')
   const { subtotal, discount, shipping, tax, total, itemCount } = calculateCartTotals(
     items,
-    couponCode
+    couponCode,
+    serverTotals
   )
 
-  const handleApplyCoupon = (e: React.FormEvent) => {
+  const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault()
-    const res = applyCoupon(couponInput)
+    const res = await applyCoupon(couponInput)
     if (res.ok) toast.success(res.message)
     else toast.error(res.message)
   }
@@ -86,8 +89,8 @@ export default function CartPage() {
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          saveForLater(item.productId)
+                        onClick={async () => {
+                          await saveForLater(item.productId)
                           toast('Saved for later')
                         }}
                         className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-primary"
@@ -128,7 +131,7 @@ export default function CartPage() {
                       type="text"
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value)}
-                      placeholder="Coupon (e.g. RIDE10)"
+                      placeholder="Enter coupon code"
                       className="input py-2 pl-8 text-xs"
                     />
                   </div>
@@ -158,7 +161,9 @@ export default function CartPage() {
                     </div>
                   )}
                   <div className="flex justify-between">
-                    <span className="text-text-secondary">Shipping</span>
+                    <span className="text-text-secondary">
+                      Shipping {freeShippingThreshold > 0 ? `(Free above ${formatCurrency(freeShippingThreshold)})` : ''}
+                    </span>
                     <span className="font-medium">{shipping === 0 ? 'FREE' : formatCurrency(shipping)}</span>
                   </div>
                   <div className="flex justify-between">
@@ -196,7 +201,11 @@ export default function CartPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => moveToCart(p.id)}
+                    onClick={async () => {
+                      const res = await moveToCart(p.id)
+                      if (res.ok) toast.success('Moved to cart')
+                      else toast.error(res.error || 'Could not move item to cart')
+                    }}
                     className="btn-primary px-3 py-1.5 text-xs"
                   >
                     Move to Cart

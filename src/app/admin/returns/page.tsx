@@ -1,29 +1,39 @@
 'use client'
+
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminCrudTable } from '@/components/admin/AdminCrudTable'
-import { MOCK_ORDERS } from '@/data/admin'
 import { formatCurrency } from '@/lib/utils'
 
+interface AdminReturnRow {
+  id: string
+  orderId: string
+  customer: string
+  amount: number
+  reason: string
+  status: string
+}
+
 export default function AdminReturnsPage() {
-  const rows = MOCK_ORDERS.filter((o) => o.status === 'returned' || o.status === 'cancelled').map((o) => ({
-    id: `RET-${o.id}`,
-    orderId: o.id,
-    customer: o.shippingAddress.name,
-    amount: formatCurrency(o.total),
-    reason: 'Fitment mismatch / Rider request',
-  }))
   return (
     <AdminShell title="Returns & Refunds">
-      <AdminCrudTable
+      <AdminCrudTable<AdminReturnRow>
         title="Returns"
-        rows={rows}
-        onAddLabel="Log Return"
+        resource="returns"
         columns={[
           { key: 'id', label: 'Return ID' },
           { key: 'orderId', label: 'Order ID' },
           { key: 'customer', label: 'Customer' },
-          { key: 'amount', label: 'Refund' },
+          { key: 'amount', label: 'Refund', render: (r) => formatCurrency(r.amount) },
           { key: 'reason', label: 'Reason' },
+          { key: 'status', label: 'Status', render: (r) => <span className="badge-info capitalize">{r.status}</span> },
+        ]}
+        editFields={[
+          {
+            key: 'status',
+            label: 'Return Status',
+            type: 'select',
+            options: ['requested', 'approved', 'rejected', 'refunded'],
+          },
         ]}
       />
     </AdminShell>

@@ -9,13 +9,31 @@ import { StorefrontShell } from '@/components/layout/StorefrontShell'
 
 export default function RegisterPage() {
   const router = useRouter()
-  const login = useAuthStore((s) => s.login)
+  const register = useAuthStore((s) => s.register)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    login(email, name)
+    if (password.length < 6) {
+      toast.error('Password must be at least 6 characters')
+      return
+    }
+    setSubmitting(true)
+    const res = await register({
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      password,
+    })
+    setSubmitting(false)
+    if (!res.ok) {
+      toast.error(res.error || 'Could not create account')
+      return
+    }
     toast.success('Account created! Welcome to MOTOPARTS.')
     router.push('/account')
   }
@@ -28,17 +46,31 @@ export default function RegisterPage() {
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary">Full Name</label>
-              <input required value={name} onChange={(e) => setName(e.target.value)} className="input" placeholder="Rohan Verma" />
+              <input required value={name} onChange={(e) => setName(e.target.value)} className="input" placeholder="Your full name" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary">Email</label>
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input" placeholder="rohan@example.in" />
+              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="input" placeholder="you@domain.com" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-text-secondary">Phone Number (optional)</label>
+              <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="input" placeholder="+91 98XXX XXXXX" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-text-secondary">Password</label>
-              <input type="password" required className="input" placeholder="Create password" />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input"
+                placeholder="Minimum 6 characters"
+              />
             </div>
-            <button type="submit" className="btn-primary w-full">Register</button>
+            <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
+              {submitting ? 'Creating Account...' : 'Register'}
+            </button>
             <p className="text-center text-xs text-text-secondary">
               Already have an account? <Link href="/login" className="text-primary hover:underline">Sign In</Link>
             </p>
