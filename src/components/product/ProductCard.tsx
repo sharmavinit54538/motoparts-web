@@ -1,5 +1,6 @@
 'use client'
 
+import { memo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Heart, ShoppingCart, Eye } from 'lucide-react'
@@ -19,7 +20,7 @@ interface ProductCardProps {
   layout?: 'grid' | 'list'
 }
 
-export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCardProps) {
+function ProductCardComponent({ product, onQuickView, layout = 'grid' }: ProductCardProps) {
   const dispatch = useAppDispatch()
   const productIds = useAppSelector((s) => s.wishlist.productIds)
   const bikes = useAppSelector((s) => s.garage.bikes)
@@ -246,3 +247,5 @@ export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCa
     </div>
   )
 }
+
+export const ProductCard = memo(ProductCardComponent)

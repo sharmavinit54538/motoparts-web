@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
+import dynamic from 'next/dynamic'
 import { SlidersHorizontal, LayoutGrid, List, X } from 'lucide-react'
 import { BikeBrand, Brand, Category, Product } from '@/types'
 import { matchesCategory } from '@/lib/catalog'
@@ -8,9 +9,13 @@ import { mapProduct } from '@/lib/api/mappers'
 import { useListProductsQuery } from '@/redux/api'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductCard } from '@/components/product/ProductCard'
-import { QuickViewModal } from '@/components/product/QuickViewModal'
 import { Pagination } from '@/components/ui/Pagination'
 import { EmptyState } from '@/components/ui/EmptyState'
+
+const QuickViewModal = dynamic(
+  () => import('@/components/product/QuickViewModal').then((m) => m.QuickViewModal),
+  { ssr: false }
+)
 
 interface ProductCatalogClientProps {
   products: Product[]

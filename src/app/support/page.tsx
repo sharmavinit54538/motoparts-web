@@ -3,7 +3,7 @@ import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { fetchServerPublicSettings } from '@/lib/api/server-catalog'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export default async function SupportPage() {
   const settings = await fetchServerPublicSettings()

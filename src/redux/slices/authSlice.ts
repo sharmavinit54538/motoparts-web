@@ -397,6 +397,16 @@ const authSlice = createSlice({
   name: 'auth',
   initialState,
   reducers: {
+    hydrateAuthFromCache(state) {
+      const stored = readStoredAuth()
+      if (stored) {
+        state.user = stored.user
+        state.accessToken = stored.accessToken
+        state.refreshToken = stored.refreshToken
+        state.expiresAt = stored.expiresAt
+      }
+      state.isLoaded = true
+    },
     setSessionTokens(
       state,
       action: PayloadAction<{ accessToken: string; refreshToken: string; expiresAt: number }>
@@ -549,5 +559,11 @@ const authSlice = createSlice({
   },
 })
 
-export const { setSessionTokens, clearAuth, clearOtpChallenge, clearAuthError } = authSlice.actions
+export const {
+  hydrateAuthFromCache,
+  setSessionTokens,
+  clearAuth,
+  clearOtpChallenge,
+  clearAuthError,
+} = authSlice.actions
 export default authSlice.reducer

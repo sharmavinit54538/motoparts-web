@@ -8,7 +8,7 @@ import {
   fetchServerRelatedProducts,
 } from '@/lib/api/server-catalog'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export default async function ProductDetailPage({ params }: { params: { slug: string } }) {
   const product = await fetchServerProductByIdOrSlug(params.slug)

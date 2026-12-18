@@ -1,9 +1,14 @@
+import dynamic from 'next/dynamic'
 import { Header } from './Header'
 import { Footer } from './Footer'
-import { CartDrawer } from '@/components/cart/CartDrawer'
 import { MobileBottomNav } from './MobileBottomNav'
 import { StoreBootstrap } from './StoreBootstrap'
 import { Category, StoreSettings } from '@/types'
+
+const CartDrawer = dynamic(
+  () => import('@/components/cart/CartDrawer').then((m) => m.CartDrawer),
+  { ssr: false }
+)
 
 export function StorefrontShell({
   children,

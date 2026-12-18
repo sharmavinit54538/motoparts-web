@@ -3,7 +3,7 @@ import { ProductCard } from '@/components/product/ProductCard'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { fetchServerProducts, fetchServerPublicOffers } from '@/lib/api/server-catalog'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export default async function OffersPage() {
   const [coupons, products] = await Promise.all([

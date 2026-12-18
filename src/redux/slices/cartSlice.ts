@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit'
-import { apiRequest } from '@/lib/api/httpClient'
+import { apiRequest, hasStoredCartOrAuth } from '@/lib/api/httpClient'
 import { mapCart } from '@/lib/api/mappers'
 import { CartItem, Product } from '@/types'
 import { BackendCart } from '@/types/api'
@@ -60,6 +60,14 @@ export function calculateCartTotals(
 }
 
 export const fetchCartThunk = createAsyncThunk('cart/fetch', async (_, { rejectWithValue }) => {
+  if (!hasStoredCartOrAuth()) {
+    return {
+      items: [] as CartItem[],
+      savedForLater: [] as Product[],
+      couponCode: null as string | null,
+      totals: EMPTY_TOTALS,
+    }
+  }
   const res = await apiRequest<BackendCart>('/api/v1/cart')
   if (!res.ok || !res.data) return rejectWithValue(res.message)
   return mapCart(res.data)

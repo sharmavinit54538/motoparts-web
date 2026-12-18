@@ -7,7 +7,7 @@ import {
   fetchServerProducts,
 } from '@/lib/api/server-catalog'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export default async function HomePage() {
   const [products, categories, brands] = await Promise.all([

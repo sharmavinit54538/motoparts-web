@@ -4,7 +4,7 @@ import { BikeSelector } from '@/components/product/BikeSelector'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { fetchServerBikeBrands } from '@/lib/api/server-catalog'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export default async function ShopByBikePage() {
   const bikeBrands = await fetchServerBikeBrands()

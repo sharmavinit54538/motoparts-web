@@ -2,7 +2,7 @@ import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { PartsExplorerClient } from '@/components/product/PartsExplorerClient'
 import { fetchServerProducts } from '@/lib/api/server-catalog'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export default async function PartsExplorerPage() {
   const products = await fetchServerProducts(100)

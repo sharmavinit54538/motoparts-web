@@ -3,7 +3,7 @@ import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { fetchServerBrands } from '@/lib/api/server-catalog'
 
-export const dynamic = 'force-dynamic'
+export const revalidate = 30
 
 export default async function BrandsPage() {
   const brands = await fetchServerBrands()

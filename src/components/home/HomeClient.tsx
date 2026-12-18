@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import Image from 'next/image'
-import { motion } from 'motion/react'
 import { ArrowRight, ShieldCheck, Wrench, Zap, Star, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { Brand, Category, Product, ProductReview } from '@/types'
@@ -11,7 +11,11 @@ import { useAppDispatch, useAppSelector } from '@/redux/hooks'
 import { submitContactInquiryThunk } from '@/redux/slices/storefrontSlice'
 import { CategoryCard } from '@/components/product/CategoryCard'
 import { ProductCard } from '@/components/product/ProductCard'
-import { QuickViewModal } from '@/components/product/QuickViewModal'
+
+const QuickViewModal = dynamic(
+  () => import('@/components/product/QuickViewModal').then((m) => m.QuickViewModal),
+  { ssr: false }
+)
 
 interface HomeClientProps {
   products: Product[]
@@ -65,12 +69,7 @@ export function HomeClient({ products, categories, brands, topReview }: HomeClie
     <>
       <section className="relative overflow-hidden bg-dark text-white">
         <div className="container-main grid grid-cols-1 items-center gap-8 py-10 md:py-14 lg:grid-cols-12 lg:py-16">
-          <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            className="lg:col-span-6 space-y-5"
-          >
+          <div className="lg:col-span-6 space-y-5">
             <span className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-primary">
               BUILT FOR EVERY RIDE
             </span>
@@ -92,14 +91,9 @@ export function HomeClient({ products, categories, brands, topReview }: HomeClie
                 Shop by Bike
               </Link>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, scale: 0.97 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="relative lg:col-span-6"
-          >
+          <div className="relative lg:col-span-6">
             <div className="relative aspect-[16/10] w-full overflow-hidden rounded-card border border-dark-tertiary bg-dark-secondary shadow-2xl">
               <Image
                 src="/images/hero-motorcycle.svg"
@@ -119,7 +113,7 @@ export function HomeClient({ products, categories, brands, topReview }: HomeClie
                 </span>
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
       </section>
 

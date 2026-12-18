@@ -14,6 +14,18 @@ export interface StoredAuthSession {
   user: UserProfile | null
 }
 
+export function hasStoredCartOrAuth(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return Boolean(
+      window.localStorage.getItem(SESSION_STORAGE_KEY) ||
+        window.localStorage.getItem(AUTH_STORAGE_KEY)
+    )
+  } catch {
+    return false
+  }
+}
+
 export function getOrCreateCartSessionId(): string {
   if (typeof window === 'undefined') return ''
   try {

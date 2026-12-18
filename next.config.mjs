@@ -1,10 +1,19 @@
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js'
 
-const apiOrigin = (process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
+const rawApiOrigin = (
+  process.env.API_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  'http://127.0.0.1:8000'
+).replace(/\/+$/, '')
+
+// Avoid Windows Node IPv6 ::1 2s timeout when Uvicorn binds 127.0.0.1
+const apiOrigin = rawApiOrigin.replace('://localhost:8000', '://127.0.0.1:8000')
 
 /** @type {(phase: string) => import('next').NextConfig} */
 const nextConfig = (phase) => ({
   distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
+  compress: true,
+  poweredByHeader: false,
   images: {
     unoptimized: true,
     dangerouslyAllowSVG: true,

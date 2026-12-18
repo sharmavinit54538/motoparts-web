@@ -1,8 +1,11 @@
-export const API_ORIGIN = (
+const rawApiOrigin = (
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.API_URL ||
-  'http://localhost:8000'
+  'http://127.0.0.1:8000'
 ).replace(/\/+$/, '')
+
+// Avoid 2s IPv6 ::1 TCP fallback timeout on Windows when Uvicorn binds 127.0.0.1
+export const API_ORIGIN = rawApiOrigin.replace('://localhost:8000', '://127.0.0.1:8000')
 
 export const API_V1_PREFIX = '/api/v1'
 export const API_V1_BASE_URL = `${API_ORIGIN}${API_V1_PREFIX}`

@@ -20,10 +20,10 @@ import {
   mapReview,
 } from './mappers'
 
-async function fetchBackendJson<T>(path: string): Promise<T | null> {
+async function fetchBackendJson<T>(path: string, revalidateSeconds = 30): Promise<T | null> {
   try {
     const res = await fetch(`${API_V1_BASE_URL}${path}`, {
-      cache: 'no-store',
+      next: { revalidate: revalidateSeconds },
     })
     if (!res.ok) return null
     const json = (await res.json()) as ApiResponse<T>
