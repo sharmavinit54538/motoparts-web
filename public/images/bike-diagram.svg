@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" fill="none">
+  <rect width="1200" height="750" fill="#15171B"/>
+  <g opacity="0.14" stroke="#9CA3AF" stroke-width="1">
+    <path d="M0 150H1200M0 300H1200M0 450H1200M0 600H1200"/>
+    <path d="M150 0V750M300 0V750M450 0V750M600 0V750M750 0V750M900 0V750M1050 0V750"/>
+  </g>
+  <!-- Front Wheel (left ~24%) -->
+  <circle cx="290" cy="510" r="128" stroke="#292C32" stroke-width="30"/>
+  <circle cx="290" cy="510" r="106" stroke="#9CA3AF" stroke-width="4"/>
+  <circle cx="290" cy="510" r="74" stroke="#E5E7EB" stroke-width="4" stroke-dasharray="14 8"/>
+  <circle cx="290" cy="510" r="22" fill="#FF671F"/>
+  <!-- Rear Wheel (right ~78%) -->
+  <circle cx="930" cy="510" r="128" stroke="#292C32" stroke-width="30"/>
+  <circle cx="930" cy="510" r="106" stroke="#9CA3AF" stroke-width="4"/>
+  <circle cx="930" cy="510" r="68" stroke="#FF671F" stroke-width="5" stroke-dasharray="16 10"/>
+  <circle cx="930" cy="510" r="22" fill="#FF671F"/>
+  <!-- Chain / Transmission (~68%, 66%) -->
+  <line x1="650" y1="455" x2="930" y2="445" stroke="#E5E7EB" stroke-width="6" stroke-dasharray="10 6"/>
+  <line x1="650" y1="535" x2="930" y2="575" stroke="#E5E7EB" stroke-width="6" stroke-dasharray="10 6"/>
+  <!-- Front Suspension Fork (~31%, 38%) -->
+  <line x1="415" y1="215" x2="290" y2="510" stroke="#E5E7EB" stroke-width="18" stroke-linecap="round"/>
+  <line x1="395" y1="265" x2="365" y2="335" stroke="#FF671F" stroke-width="22" stroke-linecap="round"/>
+  <!-- Frame & Fuel Tank (~46%, 28%) & Electrical (~52%, 34%) & Body (~62%, 32%) -->
+  <path d="M430 235C485 180 595 185 655 240L625 295H435Z" fill="#292C32" stroke="#FF671F" stroke-width="4"/>
+  <path d="M645 245L835 230L895 275L745 305Z" fill="#1F2125" stroke="#9CA3AF" stroke-width="4"/>
+  <path d="M445 280L645 285L735 395L545 470L470 360Z" stroke="#9CA3AF" stroke-width="8" fill="none"/>
+  <!-- Engine (~48%, 56%) -->
+  <rect x="505" y="345" width="165" height="145" rx="18" fill="#1F2125" stroke="#E5E7EB" stroke-width="4"/>
+  <circle cx="565" cy="435" r="30" fill="#15171B" stroke="#FF671F" stroke-width="4"/>
+  <circle cx="628" cy="435" r="20" fill="#15171B" stroke="#9CA3AF" stroke-width="4"/>
+  <!-- Exhaust (~72%, 54%) -->
+  <path d="M655 445L880 390L905 425L685 485Z" fill="#292C32" stroke="#FF671F" stroke-width="4"/>
+  <!-- Headlight -->
+  <path d="M350 225L395 240L380 285L335 275Z" fill="#1F2125" stroke="#FF671F" stroke-width="4"/>
+  <text x="600" y="695" text-anchor="middle" fill="#9CA3AF" font-family="sans-serif" font-size="16" font-weight="bold" letter-spacing="4">INTERACTIVE MOTORCYCLE SCHEMATIC</text>
+</svg>

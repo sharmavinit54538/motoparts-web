@@ -17,6 +17,14 @@ const nextConfig = (phase) => ({
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      const externals = Array.isArray(config.externals) ? config.externals : [config.externals].filter(Boolean)
+      externals.push({ 'node:sqlite': 'commonjs node:sqlite' })
+      config.externals = externals
+    }
+    return config
+  },
 })
 
 export default nextConfig

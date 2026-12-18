@@ -12,22 +12,13 @@ interface SearchState {
   setDeliveryLocation: (city: string, pincode: string) => void
 }
 
-export const POPULAR_SEARCHES = [
-  'Brembo Brake Pads',
-  'Motul 7100 10W-50',
-  'Classic 350 Chain Kit',
-  '390 Duke Air Filter',
-  'NGK Iridium Spark Plug',
-  'Apollo Alpha H1',
-]
-
 export const useSearchStore = create<SearchState>()(
   persist(
     (set) => ({
-      recentSearches: ['390 Duke Brake Pads', 'Royal Enfield Oil Filter'],
-      recentlyViewedIds: ['prod-01', 'prod-02', 'prod-03', 'prod-05'],
-      deliveryLocation: 'Bengaluru',
-      deliveryPincode: '560038',
+      recentSearches: [],
+      recentlyViewedIds: [],
+      deliveryLocation: '',
+      deliveryPincode: '',
 
       addRecentSearch: (query) =>
         set((state) => {
@@ -54,10 +45,8 @@ export const useSearchStore = create<SearchState>()(
         return {
           ...current,
           ...p,
-          recentSearches: Array.isArray(p.recentSearches) ? p.recentSearches : current.recentSearches,
-          recentlyViewedIds: Array.isArray(p.recentlyViewedIds)
-            ? p.recentlyViewedIds
-            : current.recentlyViewedIds,
+          recentSearches: Array.isArray(p.recentSearches) ? p.recentSearches : [],
+          recentlyViewedIds: Array.isArray(p.recentlyViewedIds) ? p.recentlyViewedIds : [],
         }
       },
     }

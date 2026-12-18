@@ -1,42 +1,42 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 
 interface WishlistState {
   productIds: string[]
-  toggleWishlist: (productId: string) => boolean
-  isWishlisted: (productId: string) => boolean
-  clearWishlist: () => void
+  fetchWishlist: () => Promise<void>
+  toggleWishlist: (productId: string) => Promise<boolean>
+  clearWishlist: () => Promise<void>
 }
 
-export const useWishlistStore = create<WishlistState>()(
-  persist(
-    (set, get) => ({
-      productIds: ['prod-01', 'prod-03', 'prod-06'],
+export const useWishlistStore = create<WishlistState>()((set, get) => ({
+  productIds: [],
 
-      toggleWishlist: (productId) => {
-        const exists = get().productIds.includes(productId)
-        set((state) => ({
-          productIds: exists
-            ? state.productIds.filter((id) => id !== productId)
-            : [...state.productIds, productId],
-        }))
-        return !exists
-      },
-
-      isWishlisted: (productId) => get().productIds.includes(productId),
-
-      clearWishlist: () => set({ productIds: [] }),
-    }),
-    {
-      name: 'motoparts-wishlist',
-      merge: (persisted, current) => {
-        const p = (persisted as Partial<WishlistState>) || {}
-        return {
-          ...current,
-          ...p,
-          productIds: Array.isArray(p.productIds) ? p.productIds : current.productIds,
-        }
-      },
+  fetchWishlist: async () => {
+    try {
+      const res = await fetch('/api/wishlist', { cache: 'no-store' })
+      if (!res.ok) return
+      const data = await res.json()
+      set({ productIds: Array.isArray(data.productIds) ? data.productIds : [] })
+    } catch {
+      // ignore offline
     }
-  )
-)
+  },
+
+  toggleWishlist: async (productId) => {
+    const res = await fetch('/api/wishlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId }),
+    })
+    if (!res.ok) return get().productIds.includes(productId)
+    const data = await res.json()
+    set({ productIds: Array.isArray(data.productIds) ? data.productIds : [] })
+    return Boolean(data.added)
+  },
+
+  clearWishlist: async () => {
+    const res = await fetch('/api/wishlist', { method: 'DELETE' })
+    if (res.ok) {
+      set({ productIds: [] })
+    }
+  },
+}))

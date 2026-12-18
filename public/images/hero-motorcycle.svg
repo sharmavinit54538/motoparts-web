@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="750" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#15171B"/>
+      <stop offset="55%" stop-color="#1F2125"/>
+      <stop offset="100%" stop-color="#292C32"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.6" cy="0.45" r="0.5">
+      <stop offset="0%" stop-color="#FF671F" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FF671F" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="750" fill="url(#bg)"/>
+  <rect width="1200" height="750" fill="url(#glow)"/>
+  <g opacity="0.16" stroke="#9CA3AF" stroke-width="1">
+    <path d="M0 590H1200M0 640H1200M0 690H1200"/>
+    <path d="M120 0V750M240 0V750M360 0V750M480 0V750M600 0V750M720 0V750M840 0V750M960 0V750M1080 0V750"/>
+  </g>
+  <!-- Rear Wheel -->
+  <circle cx="310" cy="495" r="135" stroke="#111827" stroke-width="34"/>
+  <circle cx="310" cy="495" r="112" stroke="#9CA3AF" stroke-width="5"/>
+  <circle cx="310" cy="495" r="78" stroke="#FF671F" stroke-width="6" stroke-dasharray="18 12"/>
+  <circle cx="310" cy="495" r="24" fill="#FF671F"/>
+  <!-- Front Wheel -->
+  <circle cx="890" cy="495" r="135" stroke="#111827" stroke-width="34"/>
+  <circle cx="890" cy="495" r="112" stroke="#9CA3AF" stroke-width="5"/>
+  <circle cx="890" cy="495" r="82" stroke="#E5E7EB" stroke-width="4" stroke-dasharray="10 8"/>
+  <path d="M825 435L865 405L885 455L840 470Z" fill="#FF671F"/>
+  <circle cx="890" cy="495" r="24" fill="#FF671F"/>
+  <!-- Swingarm & Exhaust -->
+  <path d="M310 495L515 470L575 375" stroke="#9CA3AF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M510 495L385 465L255 435L235 455L365 505Z" fill="#292C32" stroke="#FF671F" stroke-width="4"/>
+  <!-- Engine Block -->
+  <rect x="495" y="345" width="175" height="145" rx="20" fill="#1F2125" stroke="#9CA3AF" stroke-width="5"/>
+  <circle cx="550" cy="445" r="32" fill="#15171B" stroke="#FF671F" stroke-width="5"/>
+  <circle cx="622" cy="445" r="22" fill="#15171B" stroke="#9CA3AF" stroke-width="4"/>
+  <path d="M515 375H650M515 395H650" stroke="#9CA3AF" stroke-width="4" stroke-linecap="round"/>
+  <!-- Trellis Frame & Tank -->
+  <path d="M365 305L545 275L745 260L675 385L515 460L455 340Z" stroke="#FF671F" stroke-width="10" stroke-linejoin="round" fill="none"/>
+  <path d="M525 275C585 215 695 215 760 265L715 320H535Z" fill="#FF671F"/>
+  <path d="M275 270L450 285L525 280L480 325L295 305Z" fill="#292C32" stroke="#E5E7EB" stroke-width="4"/>
+  <!-- USD Front Fork & Headlight -->
+  <path d="M745 225L890 495" stroke="#E5E7EB" stroke-width="18" stroke-linecap="round"/>
+  <path d="M720 190L770 210" stroke="#9CA3AF" stroke-width="12" stroke-linecap="round"/>
+  <path d="M775 235L830 250L810 300L765 290Z" fill="#1F2125" stroke="#FF671F" stroke-width="5"/>
+  <circle cx="812" cy="272" r="10" fill="#FFF3EB"/>
+</svg>

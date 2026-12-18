@@ -316,3 +316,23 @@ export interface SelectOption {
   disabled?: boolean
   icon?: React.ReactNode
 }
+
+export interface ReturnRequest {
+  id: string
+  orderId: string
+  userId: string
+  customerName: string
+  reason: string
+  status: 'requested' | 'approved' | 'picked_up' | 'refunded' | 'rejected'
+  amount: number
+  createdAt: Date | string
+}
+
+export interface StoreSettings {
+  storeName: string
+  currency: string
+  freeShippingThreshold: number
+  supportEmail: string
+  supportPhone: string
+  officeAddress: string
+}

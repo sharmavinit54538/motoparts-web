@@ -1,7 +1,5 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
 import { Address, Order } from '@/types'
-import { MOCK_ORDERS } from '@/data/admin'
 
 export interface UserProfile {
   id: string
@@ -13,118 +11,160 @@ export interface UserProfile {
 
 interface AuthState {
   user: UserProfile | null
-  isAdminAuthenticated: boolean
+  hasAdmin: boolean
+  isLoaded: boolean
   addresses: Address[]
   orders: Order[]
-  login: (email: string, name?: string) => void
-  logout: () => void
-  loginAdmin: () => void
-  logoutAdmin: () => void
-  addAddress: (address: Omit<Address, 'id' | 'userId'>) => Address
-  removeAddress: (id: string) => void
-  setDefaultAddress: (id: string) => void
-  placeOrder: (order: Order) => void
+  refreshAuth: () => Promise<void>
+  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string; user?: UserProfile }>
+  register: (payload: {
+    name: string
+    email: string
+    phone: string
+    password: string
+  }) => Promise<{ ok: boolean; error?: string; user?: UserProfile }>
+  setupAdmin: (payload: {
+    name: string
+    email: string
+    phone: string
+    password: string
+  }) => Promise<{ ok: boolean; error?: string; user?: UserProfile }>
+  logout: () => Promise<void>
+  addAddress: (address: Omit<Address, 'id' | 'userId'>) => Promise<{ ok: boolean; address?: Address; error?: string }>
+  removeAddress: (id: string) => Promise<void>
+  setDefaultAddress: (id: string) => Promise<void>
+  refreshOrders: () => Promise<void>
+  addPlacedOrder: (order: Order) => void
 }
 
-const DEFAULT_ADDRESSES: Address[] = [
-  {
-    id: 'addr-1',
-    userId: 'cust-001',
-    type: 'home',
-    name: 'Aarav Sharma',
-    phone: '+91 98100 12345',
-    addressLine1: '42, 100 Feet Road, Indiranagar',
-    addressLine2: 'Near Metro Station',
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    pincode: '560038',
-    isDefault: true,
-  },
-  {
-    id: 'addr-2',
-    userId: 'cust-001',
-    type: 'work',
-    name: 'Aarav Sharma',
-    phone: '+91 98100 12345',
-    addressLine1: 'Tower B, Embassy Tech Village, Outer Ring Road',
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    pincode: '560103',
-    isDefault: false,
-  },
-]
+export const useAuthStore = create<AuthState>()((set) => ({
+  user: null,
+  hasAdmin: true,
+  isLoaded: false,
+  addresses: [],
+  orders: [],
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set, get) => ({
-      user: {
-        id: 'cust-001',
-        name: 'Aarav Sharma',
-        email: 'aarav.sharma@example.in',
-        phone: '+91 98100 12345',
-        role: 'customer',
-      },
-      isAdminAuthenticated: true,
-      addresses: DEFAULT_ADDRESSES,
-      orders: MOCK_ORDERS.slice(0, 6),
-
-      login: (email, name) =>
-        set({
-          user: {
-            id: 'cust-001',
-            name: name || email.split('@')[0],
-            email,
-            phone: '+91 98100 12345',
-            role: 'customer',
-          },
-        }),
-
-      logout: () => set({ user: null }),
-
-      loginAdmin: () => set({ isAdminAuthenticated: true }),
-      logoutAdmin: () => set({ isAdminAuthenticated: false }),
-
-      addAddress: (address) => {
-        const newAddr: Address = {
-          ...address,
-          id: `addr-${Date.now()}`,
-          userId: get().user?.id || 'guest',
-        }
-        set((state) => {
-          const list = newAddr.isDefault
-            ? state.addresses.map((a) => ({ ...a, isDefault: false }))
-            : state.addresses
-          return { addresses: [...list, newAddr] }
-        })
-        return newAddr
-      },
-
-      removeAddress: (id) =>
-        set((state) => ({
-          addresses: state.addresses.filter((a) => a.id !== id),
-        })),
-
-      setDefaultAddress: (id) =>
-        set((state) => ({
-          addresses: state.addresses.map((a) => ({ ...a, isDefault: a.id === id })),
-        })),
-
-      placeOrder: (order) =>
-        set((state) => ({
-          orders: [order, ...state.orders],
-        })),
-    }),
-    {
-      name: 'motoparts-auth',
-      merge: (persisted, current) => {
-        const p = (persisted as Partial<AuthState>) || {}
-        return {
-          ...current,
-          ...p,
-          addresses: Array.isArray(p.addresses) ? p.addresses : current.addresses,
-          orders: Array.isArray(p.orders) ? p.orders : current.orders,
-        }
-      },
+  refreshAuth: async () => {
+    try {
+      const res = await fetch('/api/auth/me', { cache: 'no-store' })
+      if (!res.ok) {
+        set({ isLoaded: true })
+        return
+      }
+      const data = await res.json()
+      set({
+        user: data.user || null,
+        hasAdmin: Boolean(data.hasAdmin),
+        addresses: Array.isArray(data.addresses) ? data.addresses : [],
+        orders: Array.isArray(data.orders) ? data.orders : [],
+        isLoaded: true,
+      })
+    } catch {
+      set({ isLoaded: true })
     }
-  )
-)
+  },
+
+  login: async (email, password) => {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+      const data = await res.json()
+      if (!res.ok) return { ok: false, error: data.error || 'Sign in failed' }
+      set({ user: data.user })
+      await useAuthStore.getState().refreshAuth()
+      return { ok: true, user: data.user }
+    } catch {
+      return { ok: false, error: 'Network error while signing in' }
+    }
+  },
+
+  register: async (payload) => {
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json()
+      if (!res.ok) return { ok: false, error: data.error || 'Registration failed' }
+      set({ user: data.user })
+      await useAuthStore.getState().refreshAuth()
+      return { ok: true, user: data.user }
+    } catch {
+      return { ok: false, error: 'Network error while creating account' }
+    }
+  },
+
+  setupAdmin: async (payload) => {
+    try {
+      const res = await fetch('/api/auth/admin-setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const data = await res.json()
+      if (!res.ok) return { ok: false, error: data.error || 'Setup failed' }
+      set({ user: data.user, hasAdmin: true })
+      return { ok: true, user: data.user }
+    } catch {
+      return { ok: false, error: 'Network error during admin setup' }
+    }
+  },
+
+  logout: async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
+    set({ user: null, addresses: [], orders: [] })
+  },
+
+  addAddress: async (address) => {
+    try {
+      const res = await fetch('/api/addresses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(address),
+      })
+      const data = await res.json()
+      if (!res.ok) return { ok: false, error: data.error || 'Failed to save address' }
+      set({ addresses: Array.isArray(data.addresses) ? data.addresses : [] })
+      return { ok: true, address: data.address }
+    } catch {
+      return { ok: false, error: 'Network error while saving address' }
+    }
+  },
+
+  removeAddress: async (id) => {
+    const res = await fetch(`/api/addresses?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+    if (res.ok) {
+      const data = await res.json()
+      set({ addresses: Array.isArray(data.addresses) ? data.addresses : [] })
+    }
+  },
+
+  setDefaultAddress: async (id) => {
+    const res = await fetch('/api/addresses', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      set({ addresses: Array.isArray(data.addresses) ? data.addresses : [] })
+    }
+  },
+
+  refreshOrders: async () => {
+    const res = await fetch('/api/orders', { cache: 'no-store' })
+    if (res.ok) {
+      const data = await res.json()
+      set({ orders: Array.isArray(data.orders) ? data.orders : [] })
+    }
+  },
+
+  addPlacedOrder: (order) =>
+    set((state) => ({
+      orders: [order, ...state.orders.filter((o) => o.id !== order.id)],
+    })),
+}))
