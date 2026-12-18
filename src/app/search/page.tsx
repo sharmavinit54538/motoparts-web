@@ -1,24 +1,31 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { ProductCatalogClient } from '@/components/product/ProductCatalogClient'
 import {
-  getAllBikeBrands,
-  getAllCategories,
-  getAllPartBrands,
-  getAllProducts,
-} from '@/lib/catalog-server'
+  fetchServerBikeBrands,
+  fetchServerBrands,
+  fetchServerCategories,
+  fetchServerProducts,
+} from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function SearchPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function SearchPage({ searchParams }: { searchParams: { q?: string } }) {
   const query = searchParams.q || ''
+  const [products, categories, brands, bikeBrands] = await Promise.all([
+    fetchServerProducts(100),
+    fetchServerCategories(),
+    fetchServerBrands(),
+    fetchServerBikeBrands(),
+  ])
+
   return (
     <StorefrontShell>
       <ProductCatalogClient
         key={query}
-        products={getAllProducts()}
-        categories={getAllCategories()}
-        brands={getAllPartBrands()}
-        bikeBrands={getAllBikeBrands()}
+        products={products}
+        categories={categories}
+        brands={brands}
+        bikeBrands={bikeBrands}
         title={query ? `Search Results for "${query}"` : 'Search Spare Parts'}
         initialSearch={query}
       />

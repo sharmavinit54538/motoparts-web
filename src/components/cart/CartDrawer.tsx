@@ -3,18 +3,24 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { X, Trash2, ShoppingBag, ArrowRight } from 'lucide-react'
-import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import {
+  calculateCartTotals,
+  removeCartItemThunk,
+  setDrawerOpen,
+  updateCartItemQtyThunk,
+} from '@/redux/slices/cartSlice'
 import { formatCurrency } from '@/lib/utils'
 import { QuantitySelector } from '@/components/ui/QuantitySelector'
 
 export function CartDrawer() {
-  const items = useCartStore((s) => s.items)
-  const couponCode = useCartStore((s) => s.couponCode)
-  const isDrawerOpen = useCartStore((s) => s.isDrawerOpen)
-  const setDrawerOpen = useCartStore((s) => s.setDrawerOpen)
-  const updateQuantity = useCartStore((s) => s.updateQuantity)
-  const removeItem = useCartStore((s) => s.removeItem)
-  const { subtotal, itemCount } = calculateCartTotals(items, couponCode)
+  const dispatch = useAppDispatch()
+  const items = useAppSelector((s) => s.cart.items)
+  const couponCode = useAppSelector((s) => s.cart.couponCode)
+  const serverTotals = useAppSelector((s) => s.cart.totals)
+  const freeShippingThreshold = useAppSelector((s) => s.cart.freeShippingThreshold)
+  const isDrawerOpen = useAppSelector((s) => s.cart.isDrawerOpen)
+  const { subtotal, itemCount } = calculateCartTotals(items, couponCode, serverTotals)
 
   if (!isDrawerOpen) return null
 
@@ -30,7 +36,7 @@ export function CartDrawer() {
           </div>
           <button
             type="button"
-            onClick={() => setDrawerOpen(false)}
+            onClick={() => dispatch(setDrawerOpen(false))}
             aria-label="Close cart drawer"
             className="rounded-full p-1.5 text-text-secondary hover:bg-light hover:text-text-primary"
           >
@@ -50,7 +56,7 @@ export function CartDrawer() {
               </p>
               <Link
                 href="/shop"
-                onClick={() => setDrawerOpen(false)}
+                onClick={() => dispatch(setDrawerOpen(false))}
                 className="btn-primary mt-5"
               >
                 Explore Spare Parts
@@ -65,7 +71,7 @@ export function CartDrawer() {
                 >
                   <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-button bg-light">
                     <Image
-                      src={item.product.images[0]}
+                      src={item.product.images[0] || '/images/engine.svg'}
                       alt={item.product.name}
                       fill
                       sizes="80px"
@@ -75,15 +81,15 @@ export function CartDrawer() {
                   <div className="flex flex-1 flex-col justify-between">
                     <div className="flex items-start justify-between gap-2">
                       <Link
-                        href={`/products/${item.product.id}`}
-                        onClick={() => setDrawerOpen(false)}
+                        href={`/products/${item.product.slug || item.product.id}`}
+                        onClick={() => dispatch(setDrawerOpen(false))}
                         className="line-clamp-2 text-sm font-medium text-text-primary hover:text-primary"
                       >
                         {item.product.name}
                       </Link>
                       <button
                         type="button"
-                        onClick={() => removeItem(item.productId)}
+                        onClick={() => dispatch(removeCartItemThunk(item.productId))}
                         aria-label="Remove item"
                         className="text-text-secondary hover:text-error"
                       >
@@ -94,7 +100,9 @@ export function CartDrawer() {
                       <QuantitySelector
                         value={item.quantity}
                         max={item.product.stock || 10}
-                        onChange={(qty) => updateQuantity(item.productId, qty)}
+                        onChange={(qty) =>
+                          dispatch(updateCartItemQtyThunk({ productId: item.productId, quantity: qty }))
+                        }
                         size="sm"
                       />
                       <span className="text-sm font-bold text-text-primary">
@@ -117,21 +125,21 @@ export function CartDrawer() {
               </span>
             </div>
             <p className="mb-4 text-xs text-text-secondary">
-              {subtotal >= 1999
+              {subtotal >= freeShippingThreshold
                 ? 'You unlocked FREE express shipping!'
-                : `Add ${formatCurrency(1999 - subtotal)} more for free shipping.`}
+                : `Add ${formatCurrency(freeShippingThreshold - subtotal)} more for free shipping.`}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <Link
                 href="/cart"
-                onClick={() => setDrawerOpen(false)}
+                onClick={() => dispatch(setDrawerOpen(false))}
                 className="btn-outline w-full justify-center"
               >
                 View Cart
               </Link>
               <Link
                 href="/checkout"
-                onClick={() => setDrawerOpen(false)}
+                onClick={() => dispatch(setDrawerOpen(false))}
                 className="btn-primary w-full justify-center"
               >
                 Checkout <ArrowRight className="h-4 w-4" />

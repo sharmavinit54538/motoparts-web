@@ -1,18 +1,18 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { ProductCatalogClient } from '@/components/product/ProductCatalogClient'
 import {
-  getAllBikeBrands,
-  getAllCategories,
-  getAllPartBrands,
-  getAllProducts,
-} from '@/lib/catalog-server'
+  fetchServerBikeBrands,
+  fetchServerBrands,
+  fetchServerCategories,
+  fetchServerProducts,
+} from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
 const VALID_TYPES = new Set(['all', 'oem', 'aftermarket'])
 const VALID_SORTS = new Set(['featured', 'price-asc', 'price-desc', 'rating', 'newest'])
 
-export default function ShopPage({
+export default async function ShopPage({
   searchParams,
 }: {
   searchParams: {
@@ -48,14 +48,21 @@ export default function ShopPage({
 
   const filterKey = `${initialBikeBrand}|${initialBikeModel}|${initialCategory}|${initialBrand}|${initialType}|${initialSort}|${initialSearch}`
 
+  const [products, categories, brands, bikeBrands] = await Promise.all([
+    fetchServerProducts(100),
+    fetchServerCategories(),
+    fetchServerBrands(),
+    fetchServerBikeBrands(),
+  ])
+
   return (
     <StorefrontShell>
       <ProductCatalogClient
         key={filterKey}
-        products={getAllProducts()}
-        categories={getAllCategories()}
-        brands={getAllPartBrands()}
-        bikeBrands={getAllBikeBrands()}
+        products={products}
+        categories={categories}
+        brands={brands}
+        bikeBrands={bikeBrands}
         title={title}
         initialBikeBrand={initialBikeBrand}
         initialBikeModel={initialBikeModel}

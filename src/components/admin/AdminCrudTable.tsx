@@ -1,8 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Search, Plus, Trash2, Edit2, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/api/config'
 
 export interface ColumnDef<T> {
   key: string
@@ -13,25 +14,37 @@ export interface ColumnDef<T> {
 export interface FieldDef {
   key: string
   label: string
-  type?: 'text' | 'number' | 'select' | 'checkbox'
+  type?: 'text' | 'number' | 'select' | 'checkbox' | 'textarea' | 'password' | 'date'
   options?: Array<{ value: string; label: string } | string>
   required?: boolean
   defaultValue?: string | number | boolean
+  placeholder?: string
 }
 
 interface AdminCrudTableProps<T extends { id: string }> {
   title: string
-  resource: string
+  rows: T[]
+  loading?: boolean
   columns: ColumnDef<T>[]
   createFields?: FieldDef[]
   editFields?: FieldDef[]
   searchPlaceholder?: string
   onAddLabel?: string
+  onRefresh?: () => void
+  onCreate?: (values: Record<string, string | number | boolean>) => Promise<void>
+  onUpdate?: (row: T, values: Record<string, string | number | boolean>) => Promise<void>
+  onDelete?: (id: string, row: T) => Promise<void>
+  getInitialEditValues?: (row: T) => Record<string, string | number | boolean>
+  headerActions?: React.ReactNode
+  rowActions?: (row: T) => React.ReactNode
 }
 
 const PAGE_SIZE = 20
 
-function buildInitialValues(fields: FieldDef[], source?: Record<string, unknown>): Record<string, string | number | boolean> {
+function buildInitialValues(
+  fields: FieldDef[],
+  source?: Record<string, unknown>
+): Record<string, string | number | boolean> {
   const values: Record<string, string | number | boolean> = {}
   for (const f of fields) {
     if (source && source[f.key] !== undefined && source[f.key] !== null) {
@@ -42,6 +55,9 @@ function buildInitialValues(fields: FieldDef[], source?: Record<string, unknown>
       values[f.key] = false
     } else if (f.type === 'number') {
       values[f.key] = 0
+    } else if (f.type === 'select' && f.options && f.options.length > 0) {
+      const first = f.options[0]
+      values[f.key] = typeof first === 'string' ? first : first.value
     } else {
       values[f.key] = ''
     }
@@ -51,43 +67,28 @@ function buildInitialValues(fields: FieldDef[], source?: Record<string, unknown>
 
 export function AdminCrudTable<T extends { id: string }>({
   title,
-  resource,
+  rows,
+  loading = false,
   columns,
   createFields,
   editFields,
   searchPlaceholder = 'Search records...',
   onAddLabel = 'Add New',
+  onRefresh,
+  onCreate,
+  onUpdate,
+  onDelete,
+  getInitialEditValues,
+  headerActions,
+  rowActions,
 }: AdminCrudTableProps<T>) {
-  const [rows, setRows] = useState<T[]>([])
-  const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
-  const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<T | null>(null)
   const [modalMode, setModalMode] = useState<'create' | 'edit' | null>(null)
   const [editingRow, setEditingRow] = useState<T | null>(null)
   const [formValues, setFormValues] = useState<Record<string, string | number | boolean>>({})
   const [saving, setSaving] = useState(false)
-
-  const loadRows = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await fetch(`/api/admin/resource/${encodeURIComponent(resource)}`, { cache: 'no-store' })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || `Failed to load ${title}`)
-        return
-      }
-      setRows(Array.isArray(data.rows) ? data.rows : [])
-    } catch {
-      toast.error(`Network error loading ${title}`)
-    } finally {
-      setLoading(false)
-    }
-  }, [resource, title])
-
-  useEffect(() => {
-    loadRows()
-  }, [loadRows])
 
   const filtered = rows.filter((r) => JSON.stringify(r).toLowerCase().includes(query.toLowerCase()))
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
@@ -104,7 +105,10 @@ export function AdminCrudTable<T extends { id: string }>({
   const openEditModal = (row: T) => {
     if (!editFields || editFields.length === 0) return
     setEditingRow(row)
-    setFormValues(buildInitialValues(editFields, row as unknown as Record<string, unknown>))
+    const initialSource = getInitialEditValues
+      ? getInitialEditValues(row)
+      : (row as unknown as Record<string, unknown>)
+    setFormValues(buildInitialValues(editFields, initialSource))
     setModalMode('edit')
   }
 
@@ -113,53 +117,41 @@ export function AdminCrudTable<T extends { id: string }>({
     if (!modalMode) return
     setSaving(true)
     try {
-      const method = modalMode === 'create' ? 'POST' : 'PATCH'
-      const payload = modalMode === 'edit' && editingRow ? { id: editingRow.id, ...formValues } : formValues
-      const res = await fetch(`/api/admin/resource/${encodeURIComponent(resource)}`, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Operation failed')
-        return
+      if (modalMode === 'create' && onCreate) {
+        await onCreate(formValues)
+        toast.success('Record created')
+      } else if (modalMode === 'edit' && editingRow && onUpdate) {
+        await onUpdate(editingRow, formValues)
+        toast.success('Record updated')
       }
-      if (Array.isArray(data.rows)) setRows(data.rows)
-      toast.success(modalMode === 'create' ? 'Record created' : 'Record updated')
       setModalMode(null)
       setEditingRow(null)
-    } catch {
-      toast.error('Network error saving record')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Operation failed'))
     } finally {
       setSaving(false)
     }
   }
 
   const handleDelete = async () => {
-    if (!deleteId) return
+    if (!deleteTarget || !onDelete) return
     setSaving(true)
     try {
-      const res = await fetch(
-        `/api/admin/resource/${encodeURIComponent(resource)}?id=${encodeURIComponent(deleteId)}`,
-        { method: 'DELETE' }
-      )
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Failed to delete record')
-        return
-      }
-      if (Array.isArray(data.rows)) setRows(data.rows)
+      await onDelete(deleteTarget.id, deleteTarget)
       toast.success('Record removed')
-      setDeleteId(null)
-    } catch {
-      toast.error('Network error deleting record')
+      setDeleteTarget(null)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Failed to delete record'))
     } finally {
       setSaving(false)
     }
   }
 
   const activeFields = modalMode === 'create' ? createFields || [] : editFields || []
+  const hasActionsCol =
+    Boolean(onUpdate && editFields && editFields.length > 0) ||
+    Boolean(onDelete) ||
+    Boolean(rowActions)
 
   return (
     <div className="rounded-card border border-border bg-light-white p-5 shadow-card">
@@ -177,16 +169,19 @@ export function AdminCrudTable<T extends { id: string }>({
             className="input py-2 pl-9 text-xs"
           />
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={loadRows}
-            className="btn-outline px-3 py-2 text-xs"
-            title="Refresh records"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-          {createFields && createFields.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {headerActions}
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="btn-outline px-3 py-2 text-xs"
+              title="Refresh records"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+          )}
+          {onCreate && createFields && createFields.length > 0 && (
             <button type="button" onClick={openCreateModal} className="btn-primary px-4 py-2 text-xs">
               <Plus className="h-4 w-4" /> {onAddLabel}
             </button>
@@ -199,21 +194,23 @@ export function AdminCrudTable<T extends { id: string }>({
           <thead>
             <tr className="border-b border-border text-xs uppercase text-text-secondary">
               {columns.map((c) => (
-                <th key={c.key} className="py-2.5 pr-4 font-semibold">{c.label}</th>
+                <th key={c.key} className="py-2.5 pr-4 font-semibold">
+                  {c.label}
+                </th>
               ))}
-              <th className="py-2.5 text-right font-semibold">Actions</th>
+              {hasActionsCol && <th className="py-2.5 text-right font-semibold">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {loading ? (
+            {loading && rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + 1} className="py-8 text-center text-xs text-text-secondary">
+                <td colSpan={columns.length + (hasActionsCol ? 1 : 0)} className="py-8 text-center text-xs text-text-secondary">
                   Loading {title.toLowerCase()}...
                 </td>
               </tr>
             ) : visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + 1} className="py-8 text-center text-xs text-text-secondary">
+                <td colSpan={columns.length + (hasActionsCol ? 1 : 0)} className="py-8 text-center text-xs text-text-secondary">
                   No records found.
                 </td>
               </tr>
@@ -225,28 +222,33 @@ export function AdminCrudTable<T extends { id: string }>({
                       {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? '')}
                     </td>
                   ))}
-                  <td className="py-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      {editFields && editFields.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(row)}
-                          className="rounded p-1.5 text-text-secondary hover:bg-light hover:text-primary"
-                          aria-label="Edit"
-                        >
-                          <Edit2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setDeleteId(row.id)}
-                        className="rounded p-1.5 text-text-secondary hover:bg-error/10 hover:text-error"
-                        aria-label="Delete"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
+                  {hasActionsCol && (
+                    <td className="py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {rowActions && rowActions(row)}
+                        {onUpdate && editFields && editFields.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(row)}
+                            className="rounded p-1.5 text-text-secondary hover:bg-light hover:text-primary"
+                            aria-label="Edit"
+                          >
+                            <Edit2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {onDelete && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(row)}
+                            className="rounded p-1.5 text-text-secondary hover:bg-error/10 hover:text-error"
+                            aria-label="Delete"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))
             )}
@@ -269,7 +271,9 @@ export function AdminCrudTable<T extends { id: string }>({
             >
               Prev
             </button>
-            <span>Page {currentPage} / {totalPages}</span>
+            <span>
+              Page {currentPage} / {totalPages}
+            </span>
             <button
               type="button"
               disabled={currentPage >= totalPages}
@@ -289,7 +293,11 @@ export function AdminCrudTable<T extends { id: string }>({
               <h3 className="font-heading text-lg font-bold uppercase text-text-primary">
                 {modalMode === 'create' ? onAddLabel : `Edit ${title}`}
               </h3>
-              <button type="button" onClick={() => setModalMode(null)} className="text-text-secondary hover:text-text-primary">
+              <button
+                type="button"
+                onClick={() => setModalMode(null)}
+                className="text-text-secondary hover:text-text-primary"
+              >
                 <X className="h-4 w-4" />
               </button>
             </div>
@@ -332,12 +340,36 @@ export function AdminCrudTable<T extends { id: string }>({
                     </div>
                   )
                 }
+                if (field.type === 'textarea') {
+                  return (
+                    <div key={field.key}>
+                      <label className="mb-1 block text-xs font-medium text-text-secondary">{field.label}</label>
+                      <textarea
+                        rows={3}
+                        required={field.required}
+                        placeholder={field.placeholder}
+                        value={String(val ?? '')}
+                        onChange={(e) => setFormValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                        className="input text-xs"
+                      />
+                    </div>
+                  )
+                }
                 return (
                   <div key={field.key}>
                     <label className="mb-1 block text-xs font-medium text-text-secondary">{field.label}</label>
                     <input
-                      type={field.type === 'number' ? 'number' : 'text'}
+                      type={
+                        field.type === 'number'
+                          ? 'number'
+                          : field.type === 'password'
+                          ? 'password'
+                          : field.type === 'date'
+                          ? 'date'
+                          : 'text'
+                      }
                       required={field.required}
+                      placeholder={field.placeholder}
                       value={String(val ?? '')}
                       onChange={(e) =>
                         setFormValues((prev) => ({
@@ -352,7 +384,11 @@ export function AdminCrudTable<T extends { id: string }>({
               })}
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setModalMode(null)} className="btn-outline px-3 py-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setModalMode(null)}
+                className="btn-outline px-3 py-1.5 text-xs"
+              >
                 Cancel
               </button>
               <button type="submit" disabled={saving} className="btn-primary px-4 py-1.5 text-xs disabled:opacity-60">
@@ -363,15 +399,19 @@ export function AdminCrudTable<T extends { id: string }>({
         </div>
       )}
 
-      {deleteId && (
+      {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-dark/60 p-4">
           <div className="w-full max-w-sm rounded-card bg-light-white p-5 shadow-xl">
             <h3 className="font-heading text-lg font-bold text-text-primary">Confirm Delete</h3>
             <p className="mt-1 text-xs text-text-secondary">
-              Are you sure you want to permanently remove record <strong>{deleteId}</strong>?
+              Are you sure you want to permanently remove record <strong>{deleteTarget.id}</strong>?
             </p>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setDeleteId(null)} className="btn-outline px-3 py-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="btn-outline px-3 py-1.5 text-xs"
+              >
                 Cancel
               </button>
               <button

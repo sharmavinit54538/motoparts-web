@@ -2,63 +2,28 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/api/config'
+import { useAppDispatch } from '@/redux/hooks'
+import { forgotPasswordThunk } from '@/redux/slices/authSlice'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 
 export default function ForgotPasswordPage() {
-  const router = useRouter()
-  const [step, setStep] = useState<'email' | 'otp'>('email')
+  const dispatch = useAppDispatch()
   const [email, setEmail] = useState('')
-  const [otp, setOtp] = useState('')
-  const [newPassword, setNewPassword] = useState('')
+  const [role, setRole] = useState<'admin' | 'delivery'>('admin')
+  const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  const handleRequestOtp = async (e: React.FormEvent) => {
+  const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
     try {
-      const res = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'request', email }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Could not send verification code')
-        return
-      }
-      toast.success(data.message || 'Verification code generated')
-      setStep('otp')
-    } catch {
-      toast.error('Network error while requesting verification code')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const handleReset = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (newPassword.length < 6) {
-      toast.error('New password must be at least 6 characters')
-      return
-    }
-    setSubmitting(true)
-    try {
-      const res = await fetch('/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reset', email, otp, newPassword }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Verification failed')
-        return
-      }
-      toast.success(data.message || 'Password updated successfully')
-      router.push('/login')
-    } catch {
-      toast.error('Network error while resetting password')
+      await dispatch(forgotPasswordThunk({ email: email.trim(), role })).unwrap()
+      setSubmitted(true)
+      toast.success('If the account exists, reset instructions have been sent.')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not request password reset'))
     } finally {
       setSubmitting(false)
     }
@@ -69,55 +34,60 @@ export default function ForgotPasswordPage() {
       <div className="container-main py-14">
         <div className="mx-auto max-w-md rounded-card border border-border bg-light-white p-7 shadow-card">
           <h1 className="font-heading text-2xl font-bold uppercase text-text-primary">
-            {step === 'email' ? 'Reset Password' : 'Verify & Set Password'}
+            Reset Staff Password
           </h1>
           <p className="mt-1 text-xs text-text-secondary">
-            {step === 'email'
-              ? 'Enter your registered email address to receive a verification code.'
-              : `Enter the 6-digit verification code sent for ${email} and choose a new password.`}
+            Admin &amp; delivery partner accounts can request a password reset token. Customer accounts use passwordless Email OTP on Sign In.
           </p>
 
-          {step === 'email' ? (
-            <form onSubmit={handleRequestOtp} className="mt-5 space-y-4">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter registered email"
-                className="input"
-              />
-              <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
-                {submitting ? 'Generating Code...' : 'Send Verification Code'}
+          {!submitted ? (
+            <form onSubmit={handleRequestReset} className="mt-5 space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-text-secondary">Account Role</label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as 'admin' | 'delivery')}
+                  className="input"
+                >
+                  <option value="admin">Admin</option>
+                  <option value="delivery">Delivery Partner</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-text-secondary">Registered Email</label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter registered staff email"
+                  className="input"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="btn-primary w-full disabled:opacity-60"
+              >
+                {submitting ? 'Sending Reset Request...' : 'Send Reset Token'}
               </button>
             </form>
           ) : (
-            <form onSubmit={handleReset} className="mt-5 space-y-4">
-              <input
-                type="text"
-                maxLength={6}
-                required
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                placeholder="Enter 6-digit verification code"
-                className="input tracking-widest"
-              />
-              <input
-                type="password"
-                minLength={6}
-                required
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="New password (minimum 6 characters)"
-                className="input"
-              />
-              <button type="submit" disabled={submitting} className="btn-primary w-full disabled:opacity-60">
-                {submitting ? 'Updating...' : 'Update Password'}
-              </button>
-            </form>
+            <div className="mt-5 space-y-4 rounded-button bg-light p-4 text-xs text-text-secondary">
+              <p>
+                Check the email inbox or backend logs for the password reset token for{' '}
+                <strong className="text-text-primary">{email}</strong>.
+              </p>
+              <Link href="/reset-password" className="btn-primary w-full justify-center">
+                Enter Reset Token
+              </Link>
+            </div>
           )}
+
           <p className="mt-4 text-center text-xs">
-            <Link href="/login" className="text-primary hover:underline">Back to Sign In</Link>
+            <Link href="/login" className="text-primary hover:underline">
+              Back to Sign In
+            </Link>
           </p>
         </div>
       </div>

@@ -23,12 +23,20 @@ import {
 import { toast } from 'sonner'
 import { BikeBrand, Product, ProductReview } from '@/types'
 import { getProductDetailProfile } from '@/lib/productDetails'
+import { getErrorMessage } from '@/lib/api/config'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { useCartStore } from '@/store/useCartStore'
-import { useWishlistStore } from '@/store/useWishlistStore'
-import { useGarageStore, getPrimaryBikeFromList } from '@/store/useGarageStore'
-import { useSearchStore } from '@/store/useSearchStore'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import { addToCartThunk } from '@/redux/slices/cartSlice'
+import { toggleWishlistThunk } from '@/redux/slices/wishlistSlice'
+import { checkCompatibilityThunk, getPrimaryBikeFromList } from '@/redux/slices/garageSlice'
+import {
+  addRecentlyViewed,
+  fetchProductReviewsThunk,
+  markReviewHelpfulThunk,
+  setDeliveryLocation,
+  submitProductReviewThunk,
+} from '@/redux/slices/catalogSlice'
+import { validateServiceabilityThunk } from '@/redux/slices/authSlice'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { PriceDisplay } from '@/components/ui/PriceDisplay'
 import { RatingDisplay } from '@/components/ui/RatingDisplay'
@@ -61,16 +69,15 @@ export function ProductDetailClient({
   initialReviews,
 }: ProductDetailClientProps) {
   const router = useRouter()
+  const dispatch = useAppDispatch()
   const profile = getProductDetailProfile(product)
 
-  const addItem = useCartStore((s) => s.addItem)
-  const productIds = useWishlistStore((s) => s.productIds)
-  const toggleWishlist = useWishlistStore((s) => s.toggleWishlist)
-  const bikes = useGarageStore((s) => s.bikes)
+  const productIds = useAppSelector((s) => s.wishlist.productIds)
+  const bikes = useAppSelector((s) => s.garage.bikes)
   const primaryBike = getPrimaryBikeFromList(bikes)
-  const addRecentlyViewed = useSearchStore((s) => s.addRecentlyViewed)
-  const deliveryPincode = useSearchStore((s) => s.deliveryPincode)
-  const user = useAuthStore((s) => s.user)
+  const deliveryPincode = useAppSelector((s) => s.catalog.deliveryPincode)
+  const user = useAppSelector((s) => s.auth.user)
+  const serverCompat = useAppSelector((s) => s.garage.lastCompatibilityCheck)
 
   const [selectedImage, setSelectedImage] = useState(0)
   const [fullscreenOpen, setFullscreenOpen] = useState(false)
@@ -94,8 +101,8 @@ export function ProductDetailClient({
   const [revSubmitting, setRevSubmitting] = useState(false)
 
   useEffect(() => {
-    addRecentlyViewed(product.id)
-  }, [product.id, addRecentlyViewed])
+    dispatch(addRecentlyViewed(product.id))
+  }, [dispatch, product.id])
 
   useEffect(() => {
     if (!checkerDirtyRef.current && primaryBike) {
@@ -110,14 +117,32 @@ export function ProductDetailClient({
     }
   }, [deliveryPincode, pincode])
 
-  const wishlisted = productIds.includes(product.id)
   const selectedBrand = bikeBrands.find((b) => b.id === checkBrandId)
+  const selectedModel = selectedBrand?.models.find((m) => m.id === checkModelId)
+  const selectedYearNum = selectedModel?.years?.[0]?.year
+
+  useEffect(() => {
+    if (checkBrandId && checkModelId && selectedYearNum && !product.isUniversalFit) {
+      dispatch(
+        checkCompatibilityThunk({
+          product_id: product.id,
+          bike_brand_id: checkBrandId,
+          bike_model_id: checkModelId,
+          bike_year: selectedYearNum,
+        })
+      )
+    }
+  }, [dispatch, product.id, product.isUniversalFit, checkBrandId, checkModelId, selectedYearNum])
+
+  const wishlisted = productIds.includes(product.id)
   const compatibilityStatus = (() => {
     if (!checkBrandId || !checkModelId) return 'unverified' as const
+    if (product.isUniversalFit) return 'confirmed' as const
     const match = product.compatibleBikes.find(
       (b) => b.brandId === checkBrandId && b.modelId === checkModelId
     )
     if (match) return match.compatibility
+    if (serverCompat?.status) return serverCompat.status
     const brandMatch = product.compatibleBikes.some((b) => b.brandId === checkBrandId)
     return brandMatch ? ('unverified' as const) : ('incompatible' as const)
   })()
@@ -131,26 +156,36 @@ export function ProductDetailClient({
     }
     setPinChecking(true)
     try {
-      const res = await fetch(`/api/pincode?code=${encodeURIComponent(clean)}`)
-      const data = await res.json()
-      if (!res.ok || !data.serviceable) {
-        setPinStatus(data.error || 'Delivery not available to this PIN code.')
+      const data = await dispatch(validateServiceabilityThunk(clean)).unwrap()
+      if (!data.serviceable) {
+        setPinStatus('Delivery not available to this PIN code.')
       } else {
-        setPinStatus(data.etaText)
+        const eta = `Delivery to ${data.city || clean} in ${data.delivery_days}-${data.delivery_days_max} days${
+          data.cod_available ? ' (COD available)' : ''
+        }`
+        setPinStatus(eta)
+        dispatch(
+          setDeliveryLocation({
+            city: data.city || `PIN ${clean}`,
+            pincode: clean,
+          })
+        )
       }
-    } catch {
-      setPinStatus('Unable to check PIN code availability right now.')
+    } catch (err) {
+      setPinStatus(getErrorMessage(err, 'Unable to check PIN code availability right now.'))
     } finally {
       setPinChecking(false)
     }
   }
 
   const handleBuyNow = async () => {
-    const res = await addItem(product, qty)
-    if (res.ok) {
+    try {
+      await dispatch(
+        addToCartThunk({ productId: product.id, quantity: qty, openDrawer: false })
+      ).unwrap()
       router.push('/checkout')
-    } else {
-      toast.error(res.error || 'Could not add item to cart')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not add item to cart'))
     }
   }
 
@@ -189,29 +224,31 @@ export function ProductDetailClient({
     }
     setRevSubmitting(true)
     try {
-      const res = await fetch('/api/reviews', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const submitted = await dispatch(
+        submitProductReviewThunk({
           productId: product.id,
           rating: revRating,
           title: revTitle,
           comment: revComment,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Could not submit review')
-        return
+        })
+      ).unwrap()
+      try {
+        const refreshed = await dispatch(fetchProductReviewsThunk(product.id)).unwrap()
+        if (refreshed.length > 0) {
+          setReviews(refreshed)
+        } else if (submitted?.review) {
+          setReviews((prev) => [submitted.review, ...prev])
+        }
+      } catch {
+        if (submitted?.review) setReviews((prev) => [submitted.review, ...prev])
       }
-      setReviews(Array.isArray(data.reviews) ? data.reviews : [])
       setRevTitle('')
       setRevComment('')
       setRevRating(5)
-      toast.success('Thank you! Your review has been published.')
+      toast.success('Thank you! Your review has been submitted (pending moderation if required).')
       router.refresh()
-    } catch {
-      toast.error('Network error while publishing review')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not submit review'))
     } finally {
       setRevSubmitting(false)
     }
@@ -407,9 +444,14 @@ export function ProductDetailClient({
                   type="button"
                   disabled={product.stock <= 0}
                   onClick={async () => {
-                    const res = await addItem(product, qty)
-                    if (res.ok) toast.success(`Added ${qty} × ${product.name} to cart`)
-                    else toast.error(res.error || 'Could not add to cart')
+                    try {
+                      await dispatch(
+                        addToCartThunk({ productId: product.id, quantity: qty, openDrawer: false })
+                      ).unwrap()
+                      toast.success(`Added ${qty} × ${product.name} to cart`)
+                    } catch (err) {
+                      toast.error(getErrorMessage(err, 'Could not add to cart'))
+                    }
                   }}
                   className="btn bg-amber-500 text-white hover:bg-amber-600 w-full py-2.5 text-xs font-bold uppercase"
                 >
@@ -426,8 +468,12 @@ export function ProductDetailClient({
                 <button
                   type="button"
                   onClick={async () => {
-                    const added = await toggleWishlist(product.id)
-                    toast(added ? 'Saved to wishlist' : 'Removed from wishlist')
+                    try {
+                      const res = await dispatch(toggleWishlistThunk(product.id)).unwrap()
+                      toast(res.added ? 'Saved to wishlist' : 'Removed from wishlist')
+                    } catch (err) {
+                      toast.error(getErrorMessage(err, 'Could not update wishlist'))
+                    }
                   }}
                   className="btn-outline w-full py-2 text-xs"
                 >
@@ -677,6 +723,26 @@ export function ProductDetailClient({
                     </div>
                     <p className="mt-1 text-sm font-medium text-text-primary">{r.title}</p>
                     <p className="mt-0.5 text-xs text-text-secondary">{r.comment}</p>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await dispatch(markReviewHelpfulThunk(r.id)).unwrap()
+                          setReviews((prev) =>
+                            prev.map((item) =>
+                              item.id === r.id
+                                ? { ...item, helpful: (item.helpful || 0) + 1 }
+                                : item
+                            )
+                          )
+                        } catch {
+                          toast.error('Please sign in to vote reviews helpful')
+                        }
+                      }}
+                      className="mt-2 text-[11px] font-medium text-text-secondary hover:text-primary"
+                    >
+                      Helpful ({r.helpful || 0})
+                    </button>
                   </div>
                 ))}
               </div>
@@ -785,9 +851,14 @@ export function ProductDetailClient({
         <button
           type="button"
           onClick={async () => {
-            const res = await addItem(product, qty)
-            if (res.ok) toast.success('Added to cart')
-            else toast.error(res.error || 'Out of stock')
+            try {
+              await dispatch(
+                addToCartThunk({ productId: product.id, quantity: qty, openDrawer: false })
+              ).unwrap()
+              toast.success('Added to cart')
+            } catch (err) {
+              toast.error(getErrorMessage(err, 'Out of stock'))
+            }
           }}
           className="btn bg-amber-500 text-white py-2.5 text-xs font-bold uppercase"
         >

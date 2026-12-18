@@ -4,6 +4,8 @@ import { useState, useMemo } from 'react'
 import { SlidersHorizontal, LayoutGrid, List, X } from 'lucide-react'
 import { BikeBrand, Brand, Category, Product } from '@/types'
 import { matchesCategory } from '@/lib/catalog'
+import { mapProduct } from '@/lib/api/mappers'
+import { useListProductsQuery } from '@/redux/api'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductCard } from '@/components/product/ProductCard'
 import { QuickViewModal } from '@/components/product/QuickViewModal'
@@ -55,8 +57,24 @@ export function ProductCatalogClient({
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
 
+  const { data: bikeFilteredRes } = useListProductsQuery(
+    {
+      bike_brand_id: selectedBikeBrand || undefined,
+      bike_model_id: selectedBikeModel || undefined,
+      limit: 100,
+    },
+    { skip: !selectedBikeBrand }
+  )
+
+  const sourceProducts = useMemo(() => {
+    if (selectedBikeBrand && bikeFilteredRes?.items) {
+      return bikeFilteredRes.items.map(mapProduct)
+    }
+    return products
+  }, [products, selectedBikeBrand, bikeFilteredRes])
+
   const filtered = useMemo(() => {
-    let list = [...products]
+    let list = [...sourceProducts]
     if (initialSearch) {
       const q = initialSearch.toLowerCase()
       list = list.filter(
@@ -70,14 +88,26 @@ export function ProductCatalogClient({
       )
     }
     if (selectedCategory) {
-      list = list.filter((p) => matchesCategory(p, selectedCategory))
+      list = list.filter((p) => matchesCategory(p, selectedCategory, categories))
     }
-    if (selectedBrand) list = list.filter((p) => p.brandId === selectedBrand)
-    if (selectedBikeBrand) {
-      list = list.filter((p) =>
-        p.compatibleBikes.some(
-          (b) => b.brandId === selectedBikeBrand && (!selectedBikeModel || b.modelId === selectedBikeModel)
-        )
+    if (selectedBrand) {
+      const matchedBrand = brands.find((br) => br.id === selectedBrand || br.slug === selectedBrand)
+      const targetBrandId = matchedBrand?.id || selectedBrand
+      list = list.filter((p) => p.brandId === targetBrandId)
+    }
+    if (selectedBikeBrand && !bikeFilteredRes?.items) {
+      const matchedBikeBrand = bikeBrands.find(
+        (bb) => bb.id === selectedBikeBrand || bb.slug === selectedBikeBrand
+      )
+      const targetBikeBrandId = matchedBikeBrand?.id || selectedBikeBrand
+      list = list.filter(
+        (p) =>
+          p.isUniversalFit ||
+          p.compatibleBikes.some(
+            (b) =>
+              b.brandId === targetBikeBrandId &&
+              (!selectedBikeModel || b.modelId === selectedBikeModel)
+          )
       )
     }
     if (oemFilter === 'oem') list = list.filter((p) => p.isOEM)
@@ -93,7 +123,11 @@ export function ProductCatalogClient({
 
     return list
   }, [
-    products,
+    sourceProducts,
+    categories,
+    brands,
+    bikeBrands,
+    bikeFilteredRes,
     initialSearch,
     selectedCategory,
     selectedBrand,

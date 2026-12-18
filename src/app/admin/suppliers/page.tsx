@@ -2,47 +2,76 @@
 
 import { AdminShell } from '@/components/admin/AdminShell'
 import { AdminCrudTable } from '@/components/admin/AdminCrudTable'
+import { useAppSelector } from '@/redux/hooks'
+import {
+  useAdminCreateSupplierMutation,
+  useAdminListSuppliersQuery,
+} from '@/redux/api'
+
 interface SupplierRow {
   id: string
   name: string
-  contactPerson: string
+  contact_person: string
   email: string
   phone: string
   city: string
-  leadTimeDays: number
+  lead_time_days: number
   status: string
 }
 
 export default function AdminSuppliersPage() {
+  const user = useAppSelector((s) => s.auth.user)
+  const skip = user?.role !== 'admin'
+
+  const { data = [], isLoading, isFetching, refetch } = useAdminListSuppliersQuery(undefined, { skip })
+  const [createSupplier] = useAdminCreateSupplierMutation()
+
+  const rows: SupplierRow[] = data.map((s) => ({
+    id: String(s.id),
+    name: String(s.name || ''),
+    contact_person: String(s.contact_person || ''),
+    email: String(s.email || ''),
+    phone: String(s.phone || ''),
+    city: String(s.city || ''),
+    lead_time_days: Number(s.lead_time_days ?? 7),
+    status: String(s.status || 'active'),
+  }))
+
   return (
     <AdminShell title="Supplier Management">
       <AdminCrudTable<SupplierRow>
         title="Suppliers"
-        resource="suppliers"
+        rows={rows}
+        loading={isLoading || isFetching}
+        onRefresh={refetch}
         onAddLabel="Add Supplier"
         columns={[
           { key: 'name', label: 'Supplier' },
-          { key: 'contactPerson', label: 'Contact' },
+          { key: 'contact_person', label: 'Contact' },
           { key: 'city', label: 'City' },
-          { key: 'leadTimeDays', label: 'Lead Time', render: (r) => `${r.leadTimeDays} days` },
+          { key: 'lead_time_days', label: 'Lead Time', render: (r) => `${r.lead_time_days} days` },
           { key: 'status', label: 'Status' },
         ]}
         createFields={[
           { key: 'name', label: 'Supplier Name', required: true },
-          { key: 'contactPerson', label: 'Contact Person', required: true },
+          { key: 'contact_person', label: 'Contact Person', required: true },
           { key: 'email', label: 'Email', required: true },
           { key: 'phone', label: 'Phone', required: true },
           { key: 'city', label: 'City', required: true },
-          { key: 'leadTimeDays', label: 'Lead Time (Days)', type: 'number', defaultValue: 3 },
-          { key: 'status', label: 'Status', type: 'select', options: ['active', 'inactive'], defaultValue: 'active' },
+          { key: 'lead_time_days', label: 'Lead Time (Days)', type: 'number', defaultValue: 3 },
+          { key: 'is_active', label: 'Active', type: 'checkbox', defaultValue: true },
         ]}
-        editFields={[
-          { key: 'name', label: 'Supplier Name', required: true },
-          { key: 'contactPerson', label: 'Contact Person', required: true },
-          { key: 'city', label: 'City', required: true },
-          { key: 'leadTimeDays', label: 'Lead Time (Days)', type: 'number', required: true },
-          { key: 'status', label: 'Status', type: 'select', options: ['active', 'inactive'] },
-        ]}
+        onCreate={async (values) => {
+          await createSupplier({
+            name: String(values.name),
+            contact_person: String(values.contact_person),
+            email: String(values.email),
+            phone: String(values.phone),
+            city: String(values.city),
+            lead_time_days: Number(values.lead_time_days || 3),
+            is_active: Boolean(values.is_active),
+          }).unwrap()
+        }}
       />
     </AdminShell>
   )

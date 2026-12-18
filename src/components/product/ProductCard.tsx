@@ -5,9 +5,10 @@ import Image from 'next/image'
 import { Heart, ShoppingCart, Eye } from 'lucide-react'
 import { toast } from 'sonner'
 import { Product } from '@/types'
-import { useCartStore } from '@/store/useCartStore'
-import { useWishlistStore } from '@/store/useWishlistStore'
-import { useGarageStore, getPrimaryBikeFromList } from '@/store/useGarageStore'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import { addToCartThunk } from '@/redux/slices/cartSlice'
+import { toggleWishlistThunk } from '@/redux/slices/wishlistSlice'
+import { getPrimaryBikeFromList } from '@/redux/slices/garageSlice'
 import { PriceDisplay } from '@/components/ui/PriceDisplay'
 import { RatingDisplay } from '@/components/ui/RatingDisplay'
 import { CompatibilityIndicator } from '@/components/ui/CompatibilityIndicator'
@@ -19,16 +20,18 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCardProps) {
-  const addItem = useCartStore((s) => s.addItem)
-  const productIds = useWishlistStore((s) => s.productIds)
-  const toggleWishlist = useWishlistStore((s) => s.toggleWishlist)
-  const bikes = useGarageStore((s) => s.bikes)
+  const dispatch = useAppDispatch()
+  const productIds = useAppSelector((s) => s.wishlist.productIds)
+  const bikes = useAppSelector((s) => s.garage.bikes)
   const primaryBike = getPrimaryBikeFromList(bikes)
 
   const wishlisted = productIds.includes(product.id)
   const isOutOfStock = product.stock <= 0
+  const productHref = `/products/${product.slug || product.id}`
+  const primaryImage = product.images[0] || '/images/engine.svg'
 
   const compatibilityStatus = (() => {
+    if (product.isUniversalFit) return 'confirmed' as const
     if (!primaryBike) return 'unverified' as const
     const match = product.compatibleBikes.find(
       (b) => b.brandId === primaryBike.brandId && b.modelId === primaryBike.modelId
@@ -39,26 +42,33 @@ export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCa
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.preventDefault()
     if (isOutOfStock) return
-    const res = await addItem(product, 1)
-    if (res.ok) toast.success(`Added ${product.name} to cart`)
-    else toast.error(res.error || 'Could not add item to cart')
+    try {
+      await dispatch(addToCartThunk({ productId: product.id, quantity: 1 })).unwrap()
+      toast.success(`Added ${product.name} to cart`)
+    } catch (err) {
+      toast.error(typeof err === 'string' ? err : 'Could not add item to cart')
+    }
   }
 
   const handleWishlist = async (e: React.MouseEvent) => {
     e.preventDefault()
-    const added = await toggleWishlist(product.id)
-    toast(added ? 'Saved to wishlist' : 'Removed from wishlist')
+    try {
+      const res = await dispatch(toggleWishlistThunk(product.id)).unwrap()
+      toast(res.added ? 'Saved to wishlist' : 'Removed from wishlist')
+    } catch (err) {
+      toast.error(typeof err === 'string' ? err : 'Could not update wishlist')
+    }
   }
 
   if (layout === 'list') {
     return (
       <div className="card flex flex-col sm:flex-row overflow-hidden border border-border bg-light-white">
         <Link
-          href={`/products/${product.id}`}
+          href={productHref}
           className="relative aspect-square w-full sm:w-52 shrink-0 bg-light overflow-hidden"
         >
           <Image
-            src={product.images[0]}
+            src={primaryImage}
             alt={product.name}
             fill
             sizes="(max-width: 640px) 100vw, 208px"
@@ -78,7 +88,7 @@ export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCa
               <div>
                 <p className="text-xs font-medium text-text-secondary">{product.brandName}</p>
                 <Link
-                  href={`/products/${product.id}`}
+                  href={productHref}
                   className="mt-0.5 line-clamp-2 text-base font-medium text-text-primary hover:text-primary transition-colors"
                 >
                   {product.name}
@@ -144,9 +154,9 @@ export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCa
   return (
     <div className="card group flex h-full flex-col overflow-hidden border border-border bg-light-white">
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-light">
-        <Link href={`/products/${product.id}`} className="block h-full w-full">
+        <Link href={productHref} className="block h-full w-full">
           <Image
-            src={product.images[0]}
+            src={primaryImage}
             alt={product.name}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
@@ -191,7 +201,7 @@ export function ProductCard({ product, onQuickView, layout = 'grid' }: ProductCa
             <RatingDisplay rating={product.rating} reviewCount={product.reviewCount} />
           </div>
           <Link
-            href={`/products/${product.id}`}
+            href={productHref}
             className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm font-medium leading-snug text-text-primary hover:text-primary transition-colors"
           >
             {product.name}

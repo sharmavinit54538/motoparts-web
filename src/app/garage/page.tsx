@@ -1,13 +1,18 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { GarageClient } from '@/components/product/GarageClient'
-import { getAllBikeBrands, getAllProducts } from '@/lib/catalog-server'
+import { fetchServerBikeBrands, fetchServerProducts } from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function GaragePage() {
+export default async function GaragePage() {
+  const [bikeBrands, products] = await Promise.all([
+    fetchServerBikeBrands(),
+    fetchServerProducts(100),
+  ])
+
   return (
     <StorefrontShell>
-      <GarageClient bikeBrands={getAllBikeBrands()} products={getAllProducts()} />
+      <GarageClient bikeBrands={bikeBrands} products={products} />
     </StorefrontShell>
   )
 }

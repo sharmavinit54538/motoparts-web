@@ -2,12 +2,12 @@ import Link from 'next/link'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { BikeSelector } from '@/components/product/BikeSelector'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
-import { getAllBikeBrands } from '@/lib/catalog-server'
+import { fetchServerBikeBrands } from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function ShopByBikePage() {
-  const bikeBrands = getAllBikeBrands()
+export default async function ShopByBikePage() {
+  const bikeBrands = await fetchServerBikeBrands()
 
   return (
     <StorefrontShell>

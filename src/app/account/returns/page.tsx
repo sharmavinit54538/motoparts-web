@@ -1,25 +1,25 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import { fetchReturnsThunk } from '@/redux/slices/ordersSlice'
 import { formatCurrency, formatDate } from '@/lib/utils'
-import { ReturnRequest } from '@/types'
 
 export default function ReturnsPage() {
-  const [returns, setReturns] = useState<ReturnRequest[]>([])
-  const [loading, setLoading] = useState(true)
+  const dispatch = useAppDispatch()
+  const user = useAppSelector((s) => s.auth.user)
+  const returns = useAppSelector((s) => s.orders.returns)
+  const loading = useAppSelector((s) => s.orders.loading)
 
   useEffect(() => {
-    fetch('/api/returns', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.returns) setReturns(data.returns)
-      })
-      .finally(() => setLoading(false))
-  }, [])
+    if (user?.role === 'customer') {
+      dispatch(fetchReturnsThunk())
+    }
+  }, [dispatch, user?.role])
 
   return (
     <StorefrontShell>
@@ -49,8 +49,10 @@ export default function ReturnsPage() {
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-bold text-primary">{ret.id}</span>
-                    <span className="badge-info capitalize">{ret.status}</span>
+                    <span className="font-mono text-xs font-bold text-primary">
+                      {ret.returnNumber || ret.id}
+                    </span>
+                    <span className="badge-info capitalize">{ret.status.replace(/_/g, ' ')}</span>
                   </div>
                   <p className="mt-1 text-sm font-medium text-text-primary">{ret.reason}</p>
                   <p className="mt-0.5 text-xs text-text-secondary">

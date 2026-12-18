@@ -15,14 +15,16 @@ import {
   Clock,
   Wrench,
   LayoutGrid,
+  Bell,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Category, Product } from '@/types'
-import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
-import { useWishlistStore } from '@/store/useWishlistStore'
-import { useSearchStore } from '@/store/useSearchStore'
-import { useAuthStore } from '@/store/useAuthStore'
-import { useMetaStore } from '@/store/useMetaStore'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import { calculateCartTotals, setDrawerOpen } from '@/redux/slices/cartSlice'
+import { addRecentSearch, setDeliveryLocation } from '@/redux/slices/catalogSlice'
+import { validateServiceabilityThunk } from '@/redux/slices/authSlice'
+import { useLazyListProductsQuery } from '@/redux/api/catalogApi'
+import { mapProduct } from '@/lib/api/mappers'
 
 const NAV_LINKS = [
   { label: 'Spare Parts', href: '/shop' },
@@ -36,23 +38,24 @@ const NAV_LINKS = [
 
 export function Header({ categories: propCategories }: { categories?: Category[] }) {
   const router = useRouter()
-  const storeCategories = useMetaStore((s) => s.categories)
+  const dispatch = useAppDispatch()
+
+  const storeCategories = useAppSelector((s) => s.storefront.categories)
   const categories = propCategories?.length ? propCategories : storeCategories
-  const items = useCartStore((s) => s.items)
-  const couponCode = useCartStore((s) => s.couponCode)
-  const serverTotals = useCartStore((s) => s.totals)
-  const setDrawerOpen = useCartStore((s) => s.setDrawerOpen)
-  const wishlistCount = useWishlistStore((s) => s.productIds.length)
-  const recentSearches = useSearchStore((s) => s.recentSearches)
-  const addRecentSearch = useSearchStore((s) => s.addRecentSearch)
-  const deliveryLocation = useSearchStore((s) => s.deliveryLocation)
-  const deliveryPincode = useSearchStore((s) => s.deliveryPincode)
-  const setDeliveryLocation = useSearchStore((s) => s.setDeliveryLocation)
-  const user = useAuthStore((s) => s.user)
+  const items = useAppSelector((s) => s.cart.items)
+  const couponCode = useAppSelector((s) => s.cart.couponCode)
+  const serverTotals = useAppSelector((s) => s.cart.totals)
+  const wishlistCount = useAppSelector((s) => s.wishlist.productIds.length)
+  const recentSearches = useAppSelector((s) => s.catalog.recentSearches)
+  const deliveryLocation = useAppSelector((s) => s.catalog.deliveryLocation)
+  const deliveryPincode = useAppSelector((s) => s.catalog.deliveryPincode)
+  const user = useAppSelector((s) => s.auth.user)
+  const unreadNotifications = useAppSelector((s) => s.notifications.unreadCount)
+
+  const [triggerSearch, { isFetching: searchLoading }] = useLazyListProductsQuery()
 
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Product[]>([])
-  const [searchLoading, setSearchLoading] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [megaOpen, setMegaOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -83,28 +86,22 @@ export function Header({ categories: propCategories }: { categories?: Category[]
       setSuggestions([])
       return
     }
-    const controller = new AbortController()
+    let cancelled = false
     const timer = setTimeout(async () => {
-      setSearchLoading(true)
       try {
-        const res = await fetch(`/api/catalog/products?q=${encodeURIComponent(trimmed)}`, {
-          signal: controller.signal,
-        })
-        if (res.ok) {
-          const data = await res.json()
-          setSuggestions(Array.isArray(data.products) ? data.products.slice(0, 5) : [])
+        const res = await triggerSearch({ search: trimmed, limit: 5 }, true).unwrap()
+        if (!cancelled) {
+          setSuggestions(res.items.map(mapProduct))
         }
       } catch {
-        // aborted or transient
-      } finally {
-        setSearchLoading(false)
+        if (!cancelled) setSuggestions([])
       }
-    }, 180)
+    }, 200)
     return () => {
+      cancelled = true
       clearTimeout(timer)
-      controller.abort()
     }
-  }, [query])
+  }, [query, triggerSearch])
 
   const handleApplyPincode = async () => {
     const clean = pinInput.trim()
@@ -114,17 +111,23 @@ export function Header({ categories: propCategories }: { categories?: Category[]
     }
     setPinChecking(true)
     try {
-      const res = await fetch(`/api/pincode?code=${encodeURIComponent(clean)}`)
-      const data = await res.json()
-      if (!res.ok || !data.serviceable) {
-        toast.error(data.error || 'PIN code is not serviceable')
+      const data = await dispatch(validateServiceabilityThunk(clean)).unwrap()
+      if (!data.serviceable) {
+        toast.error('PIN code is not serviceable')
         return
       }
-      setDeliveryLocation(data.hubCity || data.city || 'India', clean)
+      dispatch(
+        setDeliveryLocation({
+          city: data.city || data.state || 'India',
+          pincode: clean,
+        })
+      )
       setLocationOpen(false)
-      toast.success(data.etaText || `Delivery set to ${clean}`)
-    } catch {
-      toast.error('Unable to verify PIN code')
+      toast.success(
+        `Delivery available to ${data.city || clean} in ${data.delivery_days}–${data.delivery_days_max} days`
+      )
+    } catch (err) {
+      toast.error(typeof err === 'string' ? err : 'Unable to verify PIN code')
     } finally {
       setPinChecking(false)
     }
@@ -133,10 +136,18 @@ export function Header({ categories: propCategories }: { categories?: Category[]
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!query.trim()) return
-    addRecentSearch(query.trim())
+    dispatch(addRecentSearch(query.trim()))
     setSearchOpen(false)
     router.push(`/search?q=${encodeURIComponent(query.trim())}`)
   }
+
+  const accountHref = !user
+    ? '/login'
+    : user.role === 'admin'
+    ? '/admin'
+    : user.role === 'delivery'
+    ? '/delivery'
+    : '/account'
 
   return (
     <header className="sticky top-0 z-40 w-full bg-dark text-white shadow-md">
@@ -240,9 +251,9 @@ export function Header({ categories: propCategories }: { categories?: Category[]
                           {suggestions.map((p) => (
                             <Link
                               key={p.id}
-                              href={`/products/${p.id}`}
+                              href={`/products/${p.slug || p.id}`}
                               onClick={() => {
-                                addRecentSearch(p.name)
+                                dispatch(addRecentSearch(p.name))
                                 setSearchOpen(false)
                               }}
                               className="flex items-center justify-between py-2 hover:text-primary transition"
@@ -312,12 +323,27 @@ export function Header({ categories: propCategories }: { categories?: Category[]
 
           <div className="flex items-center gap-1 sm:gap-3">
             <Link
-              href={user ? '/account' : '/login'}
+              href={accountHref}
               className="flex items-center gap-1.5 rounded-button px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:bg-dark-secondary hover:text-white transition"
             >
               <User className="h-4 w-4" />
               <span className="hidden md:inline">{user ? user.name.split(' ')[0] : 'Sign In'}</span>
             </Link>
+
+            {user && (
+              <Link
+                href="/account"
+                aria-label="Notifications"
+                className="relative rounded-button p-2 text-text-secondary hover:bg-dark-secondary hover:text-white transition"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadNotifications > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white">
+                    {unreadNotifications}
+                  </span>
+                )}
+              </Link>
+            )}
 
             <Link
               href="/wishlist"
@@ -334,7 +360,7 @@ export function Header({ categories: propCategories }: { categories?: Category[]
 
             <button
               type="button"
-              onClick={() => setDrawerOpen(true)}
+              onClick={() => dispatch(setDrawerOpen(true))}
               aria-label="Shopping cart"
               className="relative flex items-center gap-1.5 rounded-button bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary hover:text-white transition"
             >
@@ -461,11 +487,15 @@ export function Header({ categories: propCategories }: { categories?: Category[]
                 My Garage
               </Link>
               <Link
-                href="/account"
+                href={accountHref}
                 onClick={() => setMobileMenuOpen(false)}
                 className="block rounded-button px-3 py-2.5 text-sm text-white hover:bg-dark-secondary"
               >
-                My Account
+                {user?.role === 'admin'
+                  ? 'Admin Console'
+                  : user?.role === 'delivery'
+                  ? 'Delivery Portal'
+                  : 'My Account'}
               </Link>
             </div>
           </div>

@@ -3,104 +3,104 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Circle, Download, RotateCcw, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAuthStore } from '@/store/useAuthStore'
+import { getErrorMessage } from '@/lib/api/config'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import {
+  cancelOrderThunk,
+  createReturnRequestThunk,
+  downloadInvoiceThunk,
+  fetchOrderDetailThunk,
+  fetchOrderTrackingThunk,
+} from '@/redux/slices/ordersSlice'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { EmptyState } from '@/components/ui/EmptyState'
-import { Order } from '@/types'
+import type { ReturnReason } from '@/types/api'
+
+const RETURN_REASON_OPTIONS: { value: ReturnReason; label: string }[] = [
+  { value: 'defective', label: 'Defective / Faulty Part' },
+  { value: 'wrong_item', label: 'Wrong Item Received' },
+  { value: 'size_fit_issue', label: 'Size / Bike Fitment Issue' },
+  { value: 'damaged_in_transit', label: 'Damaged in Transit' },
+  { value: 'not_as_described', label: 'Not as Described' },
+  { value: 'missing_parts', label: 'Missing Accessories / Parts' },
+  { value: 'changed_mind', label: 'Changed Mind' },
+  { value: 'other', label: 'Other' },
+]
 
 export default function OrderDetailPage({ params }: { params: { id: string } }) {
-  const orders = useAuthStore((s) => s.orders)
-  const refreshOrders = useAuthStore((s) => s.refreshOrders)
-  const storeOrder = orders.find((o) => o.id === params.id) || null
-  const [fetchedOrder, setFetchedOrder] = useState<Order | null>(null)
-  const [loading, setLoading] = useState(!storeOrder)
+  const dispatch = useAppDispatch()
+  const user = useAppSelector((s) => s.auth.user)
+  const selectedOrder = useAppSelector((s) => s.orders.selectedOrder)
+  const orders = useAppSelector((s) => s.orders.orders)
+  const tracking = useAppSelector((s) => s.orders.tracking)
+
+  const [loading, setLoading] = useState(true)
+  const [returnItemId, setReturnItemId] = useState('')
+  const [returnCategory, setReturnCategory] = useState<ReturnReason>('defective')
   const [returnReason, setReturnReason] = useState('')
   const [showReturnForm, setShowReturnForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    if (storeOrder) {
-      setFetchedOrder(storeOrder)
-      setLoading(false)
-      return
+    let active = true
+    async function load() {
+      if (user) {
+        await Promise.all([
+          dispatch(fetchOrderDetailThunk(params.id)),
+          dispatch(fetchOrderTrackingThunk(params.id)),
+        ])
+      }
+      if (active) setLoading(false)
     }
-    let cancelled = false
-    fetch(`/api/orders/${encodeURIComponent(params.id)}`, { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.order) setFetchedOrder(data.order)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
+    load()
     return () => {
-      cancelled = true
+      active = false
     }
-  }, [params.id, storeOrder])
+  }, [dispatch, params.id, user])
 
-  const order = storeOrder || fetchedOrder
+  const order =
+    (selectedOrder && (selectedOrder.id === params.id || selectedOrder.orderNumber === params.id)
+      ? selectedOrder
+      : null) ||
+    orders.find((o) => o.id === params.id || o.orderNumber === params.id) ||
+    null
 
-  const handleDownloadInvoice = () => {
+  useEffect(() => {
+    if (order?.items?.length && !returnItemId) {
+      setReturnItemId(order.items[0].id)
+    }
+  }, [order, returnItemId])
+
+  const handleDownloadInvoice = async () => {
     if (!order) return
-    const lines = [
-      'MOTOPARTS TAX INVOICE (GST)',
-      '===========================',
-      `Order ID      : ${order.id}`,
-      `Date          : ${formatDate(order.createdAt)}`,
-      `Status        : ${order.status.toUpperCase()}`,
-      `Payment Method: ${order.paymentMethod.toUpperCase()} (${order.paymentStatus.toUpperCase()})`,
-      `Tracking No.  : ${order.trackingNumber || 'Pending dispatch'}`,
-      '',
-      'SHIPPING ADDRESS:',
-      `${order.shippingAddress.name} (${order.shippingAddress.phone})`,
-      `${order.shippingAddress.addressLine1}`,
-      `${order.shippingAddress.city}, ${order.shippingAddress.state} - ${order.shippingAddress.pincode}`,
-      '',
-      'ITEMS:',
-      ...order.items.map(
-        (i, idx) =>
-          `${idx + 1}. ${i.productName} (${i.brandName}) x ${i.quantity} @ ${formatCurrency(i.price)} = ${formatCurrency(i.total)}`
-      ),
-      '',
-      `Subtotal : ${formatCurrency(order.subtotal)}`,
-      ...(order.discount > 0 ? [`Discount : -${formatCurrency(order.discount)}`] : []),
-      `Shipping : ${formatCurrency(order.shipping)}`,
-      `GST (18%): ${formatCurrency(order.tax)}`,
-      `TOTAL    : ${formatCurrency(order.total)}`,
-    ]
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `MOTOPARTS-Invoice-${order.id}.txt`
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    URL.revokeObjectURL(url)
-    toast.success(`Invoice downloaded for ${order.id}`)
+    try {
+      await dispatch(
+        downloadInvoiceThunk({
+          orderId: order.id,
+          filename: `MOTOPARTS-Invoice-${order.orderNumber || order.id}.pdf`,
+        })
+      ).unwrap()
+      toast.success(`Invoice downloaded for ${order.orderNumber || order.id}`)
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not download invoice PDF'))
+    }
   }
 
   const handleCancelOrder = async () => {
     if (!order) return
     setSubmitting(true)
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'cancel' }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Cannot cancel order')
-        return
-      }
-      if (data.order) setFetchedOrder(data.order)
-      await refreshOrders()
-      toast.success('Order cancelled and item stock restored')
-    } catch {
-      toast.error('Network error cancelling order')
+      await dispatch(
+        cancelOrderThunk({
+          orderId: order.id,
+          reason: 'Customer requested cancellation',
+        })
+      ).unwrap()
+      toast.success('Order cancelled and stock restored')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Cannot cancel order'))
     } finally {
       setSubmitting(false)
     }
@@ -109,33 +109,41 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
   const handleRequestReturn = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!order || returnReason.trim().length < 5) {
-      toast.error('Please enter a return reason (minimum 5 characters)')
+      toast.error('Please enter return details (minimum 5 characters)')
+      return
+    }
+    const targetItem = order.items.find((i) => i.id === returnItemId) || order.items[0]
+    if (!targetItem) {
+      toast.error('No order items available to return')
       return
     }
     setSubmitting(true)
     try {
-      const res = await fetch('/api/returns', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId: order.id, reason: returnReason.trim() }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Could not submit return request')
-        return
-      }
+      await dispatch(
+        createReturnRequestThunk({
+          order_id: order.id,
+          items: [
+            {
+              order_item_id: targetItem.id,
+              quantity: targetItem.quantity,
+              reason: returnCategory,
+              reason_detail: returnReason.trim(),
+            },
+          ],
+        })
+      ).unwrap()
       setShowReturnForm(false)
       setReturnReason('')
-      await refreshOrders()
+      await dispatch(fetchOrderDetailThunk(order.id))
       toast.success('Return request submitted')
-    } catch {
-      toast.error('Network error submitting return')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not submit return request'))
     } finally {
       setSubmitting(false)
     }
   }
 
-  if (loading) {
+  if (loading && !order) {
     return (
       <StorefrontShell>
         <div className="container-main py-16 text-center text-sm text-text-secondary">
@@ -160,8 +168,10 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
     )
   }
 
-  const canCancel = !['shipped', 'out_for_delivery', 'delivered', 'cancelled', 'returned'].includes(order.status)
+  const canCancel = ['pending', 'confirmed', 'processing', 'packed'].includes(order.status)
   const canReturn = order.status === 'delivered'
+  const timeline =
+    tracking?.timeline && tracking.timeline.length > 0 ? tracking.timeline : order.timeline
 
   return (
     <StorefrontShell>
@@ -170,18 +180,20 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
           items={[
             { label: 'Account', href: '/account' },
             { label: 'Orders', href: '/account/orders' },
-            { label: order.id },
+            { label: order.orderNumber || order.id },
           ]}
         />
 
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-heading text-3xl font-bold uppercase text-text-primary">
-              Order {order.id}
+              Order {order.orderNumber || order.id}
             </h1>
             <p className="text-sm text-text-secondary">
-              Status: <strong className="capitalize text-text-primary">{order.status.replace(/_/g, ' ')}</strong> ·{' '}
-              Tracking: {order.trackingNumber || 'Pending'} · Placed {formatDate(order.createdAt)}
+              Status:{' '}
+              <strong className="capitalize text-text-primary">{order.status.replace(/_/g, ' ')}</strong> ·{' '}
+              Tracking: {order.trackingNumber || tracking?.tracking_number || 'Pending'} · Placed{' '}
+              {formatDate(order.createdAt)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -205,28 +217,65 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
               </button>
             )}
             <button type="button" onClick={handleDownloadInvoice} className="btn-outline text-xs">
-              <Download className="h-4 w-4" /> Download Invoice
+              <Download className="h-4 w-4" /> Download Invoice (PDF)
             </button>
           </div>
         </div>
 
         {showReturnForm && (
-          <form onSubmit={handleRequestReturn} className="mb-6 rounded-card border border-border bg-light-white p-5 space-y-3">
+          <form
+            onSubmit={handleRequestReturn}
+            className="mb-6 rounded-card border border-border bg-light-white p-5 space-y-3"
+          >
             <h2 className="font-heading text-lg font-bold uppercase">Request Return</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-text-secondary">Item to Return</label>
+                <select
+                  value={returnItemId}
+                  onChange={(e) => setReturnItemId(e.target.value)}
+                  className="input text-xs"
+                >
+                  {order.items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.productName} (Qty: {item.quantity})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-text-secondary">Reason Category</label>
+                <select
+                  value={returnCategory}
+                  onChange={(e) => setReturnCategory(e.target.value as ReturnReason)}
+                  className="input text-xs"
+                >
+                  {RETURN_REASON_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
             <textarea
               required
               minLength={5}
               rows={3}
               value={returnReason}
               onChange={(e) => setReturnReason(e.target.value)}
-              placeholder="Describe why you are returning this order..."
+              placeholder="Describe the issue with the part..."
               className="input"
             />
             <div className="flex gap-2">
               <button type="submit" disabled={submitting} className="btn-primary text-xs">
                 {submitting ? 'Submitting...' : 'Submit Return Request'}
               </button>
-              <button type="button" onClick={() => setShowReturnForm(false)} className="btn-outline text-xs">
+              <button
+                type="button"
+                onClick={() => setShowReturnForm(false)}
+                className="btn-outline text-xs"
+              >
                 Cancel
               </button>
             </div>
@@ -238,7 +287,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
             <div className="rounded-card border border-border bg-light-white p-5">
               <h2 className="mb-4 font-heading text-xl font-bold uppercase">Order Tracking Timeline</h2>
               <div className="space-y-4">
-                {order.timeline.map((t) => (
+                {timeline.map((t) => (
                   <div key={t.id} className="flex items-start gap-3">
                     {t.completed ? (
                       <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" />
@@ -275,24 +324,39 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
           <div className="lg:col-span-4 space-y-4">
             <div className="rounded-card border border-border bg-light-white p-5 text-sm space-y-2">
               <h3 className="font-heading text-lg font-bold uppercase">Payment Summary</h3>
-              <div className="flex justify-between"><span>Subtotal</span><span>{formatCurrency(order.subtotal)}</span></div>
+              <div className="flex justify-between">
+                <span>Subtotal</span>
+                <span>{formatCurrency(order.subtotal)}</span>
+              </div>
               {order.discount > 0 && (
                 <div className="flex justify-between text-success">
-                  <span>Discount</span><span>-{formatCurrency(order.discount)}</span>
+                  <span>Discount</span>
+                  <span>-{formatCurrency(order.discount)}</span>
                 </div>
               )}
-              <div className="flex justify-between"><span>Shipping</span><span>{order.shipping === 0 ? 'FREE' : formatCurrency(order.shipping)}</span></div>
-              <div className="flex justify-between"><span>GST (18%)</span><span>{formatCurrency(order.tax)}</span></div>
+              <div className="flex justify-between">
+                <span>Shipping</span>
+                <span>{order.shipping === 0 ? 'FREE' : formatCurrency(order.shipping)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>GST (18%)</span>
+                <span>{formatCurrency(order.tax)}</span>
+              </div>
               <div className="flex justify-between border-t border-border pt-2 font-bold">
-                <span>Total</span><span>{formatCurrency(order.total)}</span>
+                <span>Total</span>
+                <span>{formatCurrency(order.total)}</span>
               </div>
             </div>
 
             <div className="rounded-card border border-border bg-light-white p-5 text-xs space-y-1 text-text-secondary">
-              <h3 className="font-heading text-base font-bold uppercase text-text-primary">Delivery Address</h3>
+              <h3 className="font-heading text-base font-bold uppercase text-text-primary">
+                Delivery Address
+              </h3>
               <p className="font-semibold text-text-primary">{order.shippingAddress.name}</p>
               <p>{order.shippingAddress.addressLine1}</p>
-              <p>{order.shippingAddress.city}, {order.shippingAddress.state} - {order.shippingAddress.pincode}</p>
+              <p>
+                {order.shippingAddress.city}, {order.shippingAddress.state} - {order.shippingAddress.pincode}
+              </p>
               <p>{order.shippingAddress.phone}</p>
             </div>
           </div>

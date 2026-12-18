@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
-import { getAllPartBrands } from '@/lib/catalog-server'
+import { fetchServerBrands } from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function BrandsPage() {
-  const brands = getAllPartBrands()
+export default async function BrandsPage() {
+  const brands = await fetchServerBrands()
 
   return (
     <StorefrontShell>
@@ -23,7 +23,7 @@ export default function BrandsPage() {
           {brands.map((brand) => (
             <Link
               key={brand.id}
-              href={`/brands/${brand.id}`}
+              href={`/brands/${brand.slug || brand.id}`}
               className="card flex flex-col justify-between border border-border p-5 hover:border-primary"
             >
               <div>

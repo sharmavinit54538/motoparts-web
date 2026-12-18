@@ -354,8 +354,8 @@ function seedCatalogIfEmpty(db: DatabaseSync) {
         p.isFeatured ? 1 : 0,
         p.isBestSeller ? 1 : 0,
         p.warrantyMonths,
-        p.createdAt.toISOString(),
-        p.updatedAt.toISOString()
+        new Date(p.createdAt).toISOString(),
+        new Date(p.updatedAt).toISOString()
       )
     }
 
@@ -374,11 +374,11 @@ function seedCatalogIfEmpty(db: DatabaseSync) {
         cp.value,
         cp.minOrderAmount,
         cp.maxDiscount ?? null,
-        new Date(cp.validFrom).toISOString(),
+        cp.validFrom ? new Date(cp.validFrom).toISOString() : new Date().toISOString(),
         new Date(cp.validUntil).toISOString(),
-        cp.usageLimit,
-        cp.usedCount,
-        cp.isActive ? 1 : 0
+        cp.usageLimit ?? null,
+        cp.usedCount ?? 0,
+        cp.isActive !== false ? 1 : 0
       )
     }
 

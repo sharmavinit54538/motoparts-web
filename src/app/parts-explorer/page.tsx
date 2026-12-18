@@ -1,11 +1,11 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { PartsExplorerClient } from '@/components/product/PartsExplorerClient'
-import { getAllProducts } from '@/lib/catalog-server'
+import { fetchServerProducts } from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function PartsExplorerPage() {
-  const products = getAllProducts()
+export default async function PartsExplorerPage() {
+  const products = await fetchServerProducts(100)
   return (
     <StorefrontShell>
       <PartsExplorerClient products={products} />

@@ -2,17 +2,22 @@ import { notFound } from 'next/navigation'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { ProductCatalogClient } from '@/components/product/ProductCatalogClient'
 import {
-  getAllBikeBrands,
-  getAllCategories,
-  getAllPartBrands,
-  getAllProducts,
-} from '@/lib/catalog-server'
+  fetchServerBikeBrands,
+  fetchServerBrands,
+  fetchServerCategories,
+  fetchServerProducts,
+} from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function CategoryDetailPage({ params }: { params: { slug: string } }) {
-  const categories = getAllCategories()
-  const category = categories.find((c) => c.slug === params.slug)
+export default async function CategoryDetailPage({ params }: { params: { slug: string } }) {
+  const [categories, products, brands, bikeBrands] = await Promise.all([
+    fetchServerCategories(),
+    fetchServerProducts(100),
+    fetchServerBrands(),
+    fetchServerBikeBrands(),
+  ])
+  const category = categories.find((c) => c.slug === params.slug || c.id === params.slug)
   if (!category) {
     notFound()
   }
@@ -21,10 +26,10 @@ export default function CategoryDetailPage({ params }: { params: { slug: string 
     <StorefrontShell>
       <ProductCatalogClient
         key={category.id}
-        products={getAllProducts()}
+        products={products}
         categories={categories}
-        brands={getAllPartBrands()}
-        bikeBrands={getAllBikeBrands()}
+        brands={brands}
+        bikeBrands={bikeBrands}
         title={category.name}
         initialCategory={category.id}
       />

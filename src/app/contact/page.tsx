@@ -2,12 +2,18 @@
 
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/api/config'
+import { useAppDispatch } from '@/redux/hooks'
+import { submitContactInquiryThunk } from '@/redux/slices/storefrontSlice'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 
 export default function ContactPage() {
+  const dispatch = useAppDispatch()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [phone, setPhone] = useState('')
+  const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -15,22 +21,23 @@ export default function ContactPage() {
     e.preventDefault()
     setSubmitting(true)
     try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, message }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Could not submit inquiry')
-        return
-      }
-      toast.success(data.message || 'Message received! Our rider support team will reply shortly.')
+      await dispatch(
+        submitContactInquiryThunk({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim() || undefined,
+          subject: subject.trim() || undefined,
+          message: message.trim(),
+        })
+      ).unwrap()
+      toast.success('Inquiry submitted! Our rider support team will reply shortly.')
       setName('')
       setEmail('')
+      setPhone('')
+      setSubject('')
       setMessage('')
-    } catch {
-      toast.error('Network error while sending message')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not submit inquiry'))
     } finally {
       setSubmitting(false)
     }
@@ -53,12 +60,26 @@ export default function ContactPage() {
             placeholder="Your Name"
             className="input"
           />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Email Address"
+              className="input"
+            />
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Phone (optional)"
+              className="input"
+            />
+          </div>
           <input
-            required
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Email Address"
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            placeholder="Subject (e.g. Part compatibility question)"
             className="input"
           />
           <textarea

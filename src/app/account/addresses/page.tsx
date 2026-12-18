@@ -3,13 +3,21 @@
 import { useState } from 'react'
 import { MapPin, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAuthStore } from '@/store/useAuthStore'
+import { getErrorMessage } from '@/lib/api/config'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import {
+  addAddressThunk,
+  removeAddressThunk,
+  setDefaultAddressThunk,
+  validateServiceabilityThunk,
+} from '@/redux/slices/authSlice'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { EmptyState } from '@/components/ui/EmptyState'
 
 export default function AddressesPage() {
-  const { user, isLoaded, addresses, addAddress, removeAddress, setDefaultAddress } = useAuthStore()
+  const dispatch = useAppDispatch()
+  const { user, isLoaded, addresses } = useAppSelector((s) => s.auth)
   const [showForm, setShowForm] = useState(false)
   const [type, setType] = useState<'home' | 'work' | 'other'>('home')
   const [name, setName] = useState('')
@@ -27,24 +35,33 @@ export default function AddressesPage() {
       return
     }
     setSubmitting(true)
-    const res = await addAddress({
-      type,
-      name: name.trim(),
-      phone: phone.trim(),
-      addressLine1: line1.trim(),
-      city: city.trim(),
-      state: state.trim(),
-      pincode: pincode.trim(),
-      isDefault: addresses.length === 0,
-    })
-    setSubmitting(false)
-    if (!res.ok) {
-      toast.error(res.error || 'Could not save address')
-      return
+    try {
+      await dispatch(validateServiceabilityThunk(pincode.trim())).unwrap().catch(() => null)
+      await dispatch(
+        addAddressThunk({
+          type,
+          name: name.trim(),
+          phone: phone.trim(),
+          address_line_1: line1.trim(),
+          city: city.trim(),
+          state: state.trim(),
+          pincode: pincode.trim(),
+          is_default: addresses.length === 0,
+        })
+      ).unwrap()
+      toast.success('Address saved')
+      setShowForm(false)
+      setName('')
+      setPhone('')
+      setLine1('')
+      setCity('')
+      setState('')
+      setPincode('')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not save address'))
+    } finally {
+      setSubmitting(false)
     }
-    toast.success('Address saved')
-    setShowForm(false)
-    setName(''); setPhone(''); setLine1(''); setCity(''); setState(''); setPincode('')
   }
 
   return (
@@ -111,11 +128,19 @@ export default function AddressesPage() {
                     </div>
                     <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs">
                       {!a.isDefault && (
-                        <button type="button" onClick={() => setDefaultAddress(a.id)} className="font-semibold text-primary hover:underline">
+                        <button
+                          type="button"
+                          onClick={() => dispatch(setDefaultAddressThunk(a.id))}
+                          className="font-semibold text-primary hover:underline"
+                        >
                           Set as Default
                         </button>
                       )}
-                      <button type="button" onClick={() => removeAddress(a.id)} className="inline-flex items-center gap-1 text-text-secondary hover:text-error ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => dispatch(removeAddressThunk(a.id))}
+                        className="inline-flex items-center gap-1 text-text-secondary hover:text-error ml-auto"
+                      >
                         <Trash2 className="h-3.5 w-3.5" /> Remove
                       </button>
                     </div>

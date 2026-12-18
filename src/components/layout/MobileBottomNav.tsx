@@ -3,11 +3,11 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Home, LayoutGrid, Bike, ShoppingCart, User } from 'lucide-react'
-import { useCartStore } from '@/store/useCartStore'
+import { useAppSelector } from '@/redux/hooks'
 
 export function MobileBottomNav() {
   const pathname = usePathname()
-  const itemsInCart = useCartStore((s) => s.items)
+  const itemsInCart = useAppSelector((s) => s.cart.items)
   const itemCount = itemsInCart.reduce((sum, i) => sum + i.quantity, 0)
 
   const items = [

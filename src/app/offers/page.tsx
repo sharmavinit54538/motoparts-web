@@ -1,13 +1,16 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { ProductCard } from '@/components/product/ProductCard'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
-import { getActiveCoupons, getAllProducts } from '@/lib/catalog-server'
+import { fetchServerProducts, fetchServerPublicOffers } from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function OffersPage() {
-  const coupons = getActiveCoupons()
-  const discounted = getAllProducts().filter((p) => p.discount >= 10).slice(0, 12)
+export default async function OffersPage() {
+  const [coupons, products] = await Promise.all([
+    fetchServerPublicOffers(),
+    fetchServerProducts(100),
+  ])
+  const discounted = products.filter((p) => p.discount >= 10).slice(0, 12)
 
   return (
     <StorefrontShell>

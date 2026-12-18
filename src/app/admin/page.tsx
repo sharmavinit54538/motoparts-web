@@ -11,56 +11,39 @@ import {
   CartesianGrid,
 } from 'recharts'
 import { AdminShell } from '@/components/admin/AdminShell'
+import { useAppSelector } from '@/redux/hooks'
+import { useAdminDashboardQuery, useAdminReportSalesQuery } from '@/redux/api'
 import { formatCurrency } from '@/lib/utils'
-import { Order } from '@/types'
-
-interface OverviewData {
-  kpis: {
-    totalRevenue: number
-    totalOrders: number
-    totalCustomers: number
-    totalProducts: number
-    pendingOrders: number
-    lowStock: number
-    outOfStock: number
-    returnsCount: number
-    avgOrderValue: number
-    reviewsCount: number
-  }
-  analytics: Array<{ month: string; revenue: number; orders: number }>
-  recentOrders: Order[]
-}
 
 export default function AdminDashboardPage() {
-  const [data, setData] = useState<OverviewData | null>(null)
   const [mounted, setMounted] = useState(false)
+  const user = useAppSelector((s) => s.auth.user)
+  const skip = user?.role !== 'admin'
+
+  const { data: dashboard } = useAdminDashboardQuery(undefined, { skip })
+  const { data: salesData = [] } = useAdminReportSalesQuery(undefined, { skip })
 
   useEffect(() => {
     setMounted(true)
-    fetch('/api/admin/overview', { cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        if (json?.kpis) setData(json)
-      })
   }, [])
 
-  const kpis = data?.kpis
+  const kpis = dashboard?.kpis
   const cards = [
-    { label: 'Total Revenue', value: kpis ? formatCurrency(kpis.totalRevenue) : '—' },
-    { label: 'Total Orders', value: kpis ? String(kpis.totalOrders) : '—' },
-    { label: 'Customers', value: kpis ? String(kpis.totalCustomers) : '—' },
-    { label: 'Catalog Parts', value: kpis ? String(kpis.totalProducts) : '—' },
-    { label: 'Pending Orders', value: kpis ? String(kpis.pendingOrders) : '—' },
-    { label: 'Low Stock (<10)', value: kpis ? String(kpis.lowStock) : '—' },
-    { label: 'Out of Stock', value: kpis ? String(kpis.outOfStock) : '—' },
-    { label: 'Returns', value: kpis ? String(kpis.returnsCount) : '—' },
-    { label: 'Avg Order Value', value: kpis ? formatCurrency(kpis.avgOrderValue) : '—' },
-    { label: 'Verified Reviews', value: kpis ? String(kpis.reviewsCount) : '—' },
+    { label: 'Total Revenue', value: kpis ? formatCurrency(kpis.total_revenue) : '—' },
+    { label: "Today's Revenue", value: kpis ? formatCurrency(kpis.today_revenue) : '—' },
+    { label: 'Total Orders', value: kpis ? String(kpis.total_orders) : '—' },
+    { label: 'Pending Orders', value: kpis ? String(kpis.pending_orders) : '—' },
+    { label: 'Delivered Orders', value: kpis ? String(kpis.delivered_orders) : '—' },
+    { label: 'Customers', value: kpis ? String(kpis.total_customers) : '—' },
+    { label: 'Low Stock Alerts', value: kpis ? String(kpis.low_stock_products) : '—' },
+    { label: 'Pending Returns', value: kpis ? String(kpis.pending_returns) : '—' },
   ]
+
+  const recentOrders = dashboard?.recent_orders || []
 
   return (
     <AdminShell title="Dashboard Overview">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {cards.map((k) => (
           <div key={k.label} className="rounded-card border border-border bg-light-white p-4 shadow-card">
             <p className="text-xs font-medium text-text-secondary">{k.label}</p>
@@ -76,9 +59,9 @@ export default function AdminDashboardPage() {
           </h2>
           <div className="h-72 w-full">
             {mounted ? (
-              data && data.analytics.length > 0 ? (
+              salesData.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.analytics}>
+                  <BarChart data={salesData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
                     <XAxis dataKey="month" tick={{ fontSize: 12 }} />
                     <YAxis tick={{ fontSize: 12 }} />
@@ -88,7 +71,7 @@ export default function AdminDashboardPage() {
                 </ResponsiveContainer>
               ) : (
                 <div className="flex h-full items-center justify-center rounded border border-dashed border-border text-xs text-text-secondary">
-                  Revenue analytics will populate as real orders are placed.
+                  Revenue analytics will populate as orders are placed.
                 </div>
               )
             ) : (
@@ -101,21 +84,21 @@ export default function AdminDashboardPage() {
           <h2 className="mb-4 font-heading text-lg font-bold uppercase text-text-primary">
             Recent Orders
           </h2>
-          {!data || data.recentOrders.length === 0 ? (
+          {recentOrders.length === 0 ? (
             <p className="py-12 text-center text-xs text-text-secondary">
               No customer orders have been placed yet.
             </p>
           ) : (
             <div className="divide-y divide-border text-xs">
-              {data.recentOrders.map((o) => (
+              {recentOrders.map((o) => (
                 <div key={o.id} className="flex items-center justify-between py-2.5">
                   <div>
-                    <p className="font-semibold text-text-primary">{o.id}</p>
-                    <p className="text-text-secondary">{o.shippingAddress.name}</p>
+                    <p className="font-semibold text-text-primary">{o.order_number || o.id}</p>
+                    <p className="text-text-secondary">{o.shipping_address?.name || o.order_number || o.id}</p>
                   </div>
                   <div className="text-right">
                     <p className="font-bold text-text-primary">{formatCurrency(o.total)}</p>
-                    <span className="text-[11px] uppercase text-primary">{o.status}</span>
+                    <span className="text-[11px] uppercase text-primary">{o.status.replace(/_/g, ' ')}</span>
                   </div>
                 </div>
               ))}
@@ -123,6 +106,25 @@ export default function AdminDashboardPage() {
           )}
         </div>
       </div>
+
+      {dashboard?.low_stock_alerts && dashboard.low_stock_alerts.length > 0 && (
+        <div className="mt-6 rounded-card border border-border bg-light-white p-5 shadow-card">
+          <h2 className="mb-3 font-heading text-lg font-bold uppercase text-text-primary">
+            Low Stock Alerts
+          </h2>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+            {dashboard.low_stock_alerts.map((item) => (
+              <div key={item.product_id} className="flex items-center justify-between rounded-button border border-border p-3">
+                <div>
+                  <p className="font-semibold text-text-primary line-clamp-1">{item.name}</p>
+                  <p className="text-text-secondary font-mono">{item.sku}</p>
+                </div>
+                <span className="font-bold text-error">{item.stock} left</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </AdminShell>
   )
 }

@@ -1,12 +1,12 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { CategoryCard } from '@/components/product/CategoryCard'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
-import { getAllCategories } from '@/lib/catalog-server'
+import { fetchServerCategories } from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function CategoriesPage() {
-  const categories = getAllCategories()
+export default async function CategoriesPage() {
+  const categories = await fetchServerCategories()
 
   return (
     <StorefrontShell>

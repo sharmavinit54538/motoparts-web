@@ -3,25 +3,36 @@
 import { useState } from 'react'
 import Image from 'next/image'
 import { Product } from '@/types'
+import { matchesCategory } from '@/lib/catalog'
+import { useAppSelector } from '@/redux/hooks'
 import { ProductCard } from '@/components/product/ProductCard'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 
 const ZONES = [
-  { id: 'engine-parts', label: 'Engine', x: '48%', y: '56%' },
-  { id: 'brake-parts', label: 'Braking System', x: '24%', y: '68%' },
-  { id: 'suspension', label: 'Suspension', x: '31%', y: '38%' },
-  { id: 'chain-sprocket', label: 'Transmission', x: '68%', y: '66%' },
-  { id: 'electrical-parts', label: 'Electrical System', x: '52%', y: '34%' },
-  { id: 'fuel-system', label: 'Fuel System', x: '46%', y: '28%' },
-  { id: 'exhaust-system', label: 'Exhaust', x: '72%', y: '54%' },
-  { id: 'body-parts', label: 'Body', x: '62%', y: '32%' },
-  { id: 'tyres-wheels', label: 'Wheels & Tyres', x: '78%', y: '68%' },
+  { id: 'engine-parts', label: 'Engine', keywords: ['engine', 'piston', 'gasket', 'valve', 'clutch'], x: '48%', y: '56%' },
+  { id: 'brake-parts', label: 'Braking System', keywords: ['brake', 'pad', 'disc', 'caliper'], x: '24%', y: '68%' },
+  { id: 'suspension', label: 'Suspension', keywords: ['suspension', 'fork', 'shock', 'strut'], x: '31%', y: '38%' },
+  { id: 'chain-sprocket', label: 'Transmission', keywords: ['chain', 'sprocket', 'transmission', 'drive'], x: '68%', y: '66%' },
+  { id: 'electrical-parts', label: 'Electrical System', keywords: ['electrical', 'battery', 'spark', 'ignition', 'led', 'relay'], x: '52%', y: '34%' },
+  { id: 'fuel-system', label: 'Fuel System', keywords: ['fuel', 'injector', 'carburetor', 'filter'], x: '46%', y: '28%' },
+  { id: 'exhaust-system', label: 'Exhaust', keywords: ['exhaust', 'muffler', 'silencer'], x: '72%', y: '54%' },
+  { id: 'body-parts', label: 'Body', keywords: ['body', 'fairing', 'fender', 'mirror', 'visor', 'handlebar'], x: '62%', y: '32%' },
+  { id: 'tyres-wheels', label: 'Wheels & Tyres', keywords: ['tyre', 'tire', 'wheel', 'rim', 'bearing'], x: '78%', y: '68%' },
 ]
 
 export function PartsExplorerClient({ products }: { products: Product[] }) {
+  const categories = useAppSelector((s) => s.catalog.categories)
   const [activeZone, setActiveZone] = useState('engine-parts')
   const zoneInfo = ZONES.find((z) => z.id === activeZone) || ZONES[0]
-  const matchingProducts = products.filter((p) => p.categoryId === activeZone).slice(0, 8)
+  const slugMatched = products.filter((p) => matchesCategory(p, activeZone, categories))
+  const matchingProducts = (
+    slugMatched.length > 0
+      ? slugMatched
+      : products.filter((p) => {
+          const text = `${p.categoryName} ${p.name}`.toLowerCase()
+          return zoneInfo.keywords.some((kw) => text.includes(kw))
+        })
+  ).slice(0, 8)
 
   return (
     <div className="container-main py-8 md:py-10">

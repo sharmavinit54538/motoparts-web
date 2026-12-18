@@ -1,19 +1,22 @@
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { HomeClient } from '@/components/home/HomeClient'
 import {
-  getAllCategories,
-  getAllPartBrands,
-  getAllProducts,
-  getProductReviews,
-} from '@/lib/catalog-server'
+  fetchServerBrands,
+  fetchServerCategories,
+  fetchServerProductReviews,
+  fetchServerProducts,
+} from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function HomePage() {
-  const products = getAllProducts()
-  const categories = getAllCategories()
-  const brands = getAllPartBrands()
-  const reviews = getProductReviews()
+export default async function HomePage() {
+  const [products, categories, brands] = await Promise.all([
+    fetchServerProducts(100),
+    fetchServerCategories(),
+    fetchServerBrands(),
+  ])
+  const featuredTarget = products.find((p) => p.reviewCount > 0) || products[0]
+  const reviews = featuredTarget ? await fetchServerProductReviews(featuredTarget.id) : []
   const topReview = reviews.find((r) => r.rating >= 4) || reviews[0] || null
 
   return (

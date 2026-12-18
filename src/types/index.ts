@@ -1,5 +1,6 @@
 export interface BikeBrand {
   id: string
+  slug?: string
   name: string
   logo: string
   models: BikeModel[]
@@ -7,6 +8,7 @@ export interface BikeBrand {
 
 export interface BikeModel {
   id: string
+  slug?: string
   brandId: string
   name: string
   years: BikeYear[]
@@ -22,6 +24,7 @@ export interface BikeYear {
 
 export interface BikeVariant {
   id: string
+  slug?: string
   yearId: string
   name: string
   engine: string
@@ -30,7 +33,7 @@ export interface BikeVariant {
 
 export interface SavedBike {
   id: string
-  userId: string
+  userId?: string
   brandId: string
   brandName: string
   modelId: string
@@ -39,8 +42,12 @@ export interface SavedBike {
   year: number
   variantId: string
   variantName: string
+  engine?: string | null
+  cc?: number | null
   isPrimary: boolean
-  addedAt: Date
+  nickname?: string | null
+  registrationNumber?: string | null
+  addedAt: Date | string
 }
 
 export interface Category {
@@ -50,13 +57,14 @@ export interface Category {
   description: string
   image: string
   icon: string
-  parentId?: string
+  parentId?: string | null
   subcategories?: Category[]
   productCount: number
 }
 
 export interface Brand {
   id: string
+  slug?: string
   name: string
   logo: string
   description: string
@@ -67,6 +75,7 @@ export interface Brand {
 export interface Product {
   id: string
   sku: string
+  slug?: string
   name: string
   description: string
   shortDescription: string
@@ -74,13 +83,14 @@ export interface Product {
   brandName: string
   categoryId: string
   categoryName: string
-  subcategoryId?: string
+  subcategoryId?: string | null
   images: string[]
   price: number
   originalPrice: number
   discount: number
   stock: number
   isOEM: boolean
+  isUniversalFit?: boolean
   oemPartNumber?: string
   specifications: Record<string, string>
   compatibleBikes: CompatibleBike[]
@@ -91,11 +101,12 @@ export interface Product {
   isFeatured: boolean
   isBestSeller: boolean
   warrantyMonths: number
-  createdAt: Date
-  updatedAt: Date
+  createdAt: Date | string
+  updatedAt: Date | string
 }
 
 export interface CompatibleBike {
+  id?: string
   brandId: string
   brandName: string
   modelId: string
@@ -116,7 +127,8 @@ export interface ProductReview {
   comment: string
   verified: boolean
   helpful: number
-  createdAt: Date
+  images?: string[]
+  createdAt: Date | string
 }
 
 export interface CartItem {
@@ -124,8 +136,8 @@ export interface CartItem {
   productId: string
   product: Product
   quantity: number
-  selectedVariant?: string
-  addedAt: Date
+  selectedVariant?: string | null
+  addedAt: Date | string
 }
 
 export interface Address {
@@ -136,30 +148,41 @@ export interface Address {
   phone: string
   addressLine1: string
   addressLine2?: string
+  landmark?: string
   city: string
+  district?: string
   state: string
+  country?: string
   pincode: string
   isDefault: boolean
+  deliveryInstructions?: string
+  isServiceable?: boolean
 }
 
 export interface Order {
   id: string
+  orderNumber?: string
   userId: string
   items: OrderItem[]
+  itemsCount?: number
   subtotal: number
   discount: number
   shipping: number
   tax: number
   total: number
+  couponCode?: string | null
+  couponDiscount?: number
+  deliveryMethod?: string | null
   status: OrderStatus
   paymentMethod: PaymentMethod
   paymentStatus: PaymentStatus
   shippingAddress: Address
   billingAddress: Address
   trackingNumber?: string
-  estimatedDelivery?: Date
-  createdAt: Date
-  updatedAt: Date
+  courierName?: string
+  estimatedDelivery?: Date | string
+  createdAt: Date | string
+  updatedAt: Date | string
   timeline: OrderTimelineEvent[]
 }
 
@@ -167,32 +190,45 @@ export interface OrderItem {
   id: string
   productId: string
   productName: string
+  productSku?: string
   productImage: string
   brandName: string
   quantity: number
   price: number
   total: number
+  isReturned?: boolean
+  returnedQuantity?: number
 }
 
 export type OrderStatus =
   | 'pending'
   | 'confirmed'
   | 'processing'
+  | 'packed'
+  | 'ready_for_pickup'
+  | 'assigned'
+  | 'picked_up'
   | 'shipped'
   | 'out_for_delivery'
   | 'delivered'
+  | 'delivery_failed'
+  | 'rescheduled'
   | 'cancelled'
+  | 'return_requested'
+  | 'return_approved'
+  | 'return_rejected'
+  | 'return_picked_up'
   | 'returned'
 
 export type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'cod'
-export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded'
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'cancelled' | 'partially_refunded' | 'refunded'
 
 export interface OrderTimelineEvent {
   id: string
   status: OrderStatus
   title: string
   description: string
-  timestamp: Date
+  timestamp: Date | string
   completed: boolean
 }
 
@@ -204,19 +240,19 @@ export interface Coupon {
   value: number
   minOrderAmount: number
   maxDiscount?: number
-  validFrom: Date
-  validUntil: Date
-  usageLimit: number
-  usedCount: number
-  isActive: boolean
+  validFrom?: Date | string
+  validUntil: Date | string
+  usageLimit?: number
+  usedCount?: number
+  isActive?: boolean
 }
 
 export interface WishlistItem {
   id: string
-  userId: string
+  userId?: string
   productId: string
   product: Product
-  addedAt: Date
+  addedAt: Date | string
 }
 
 export interface RecentlyViewedItem {
@@ -224,18 +260,42 @@ export interface RecentlyViewedItem {
   userId: string
   productId: string
   product: Product
-  viewedAt: Date
+  viewedAt: Date | string
 }
 
 export interface Notification {
   id: string
-  userId: string
-  type: 'order' | 'promotion' | 'system' | 'review'
+  userId?: string
+  type: 'order' | 'promotion' | 'system' | 'review' | 'delivery' | 'payment' | 'return'
   title: string
   message: string
   read: boolean
-  link?: string
-  createdAt: Date
+  link?: string | null
+  createdAt: Date | string
+}
+
+export interface DeliveryProfileInfo {
+  id: string
+  employeeId: string
+  phone: string
+  vehicleType?: string | null
+  vehicleNumber?: string | null
+  isAvailable: boolean
+}
+
+export interface UserProfile {
+  id: string
+  name: string
+  email: string
+  phone: string
+  role: 'customer' | 'admin' | 'delivery'
+  status?: string
+  emailVerified?: boolean
+  avatarUrl?: string | null
+  permissions?: string[]
+  deliveryProfile?: DeliveryProfileInfo | null
+  createdAt?: string
+  lastLoginAt?: string | null
 }
 
 export interface User {
@@ -249,7 +309,7 @@ export interface User {
   wishlist: WishlistItem[]
   recentlyViewed: RecentlyViewedItem[]
   notifications: Notification[]
-  createdAt: Date
+  createdAt: Date | string
 }
 
 export interface FilterState {
@@ -282,7 +342,7 @@ export interface SearchSuggestion {
   id: string
   type: 'product' | 'bike' | 'category' | 'brand' | 'sku' | 'oem'
   text: string
-  image?: string
+  image?: string | null
   count?: number
 }
 
@@ -319,20 +379,62 @@ export interface SelectOption {
 
 export interface ReturnRequest {
   id: string
+  returnNumber?: string
   orderId: string
   userId: string
-  customerName: string
+  customerName?: string
   reason: string
-  status: 'requested' | 'approved' | 'picked_up' | 'refunded' | 'rejected'
+  reasonDetail?: string | null
+  status:
+    | 'requested'
+    | 'approved'
+    | 'rejected'
+    | 'pickup_scheduled'
+    | 'picked_up'
+    | 'inspection_pending'
+    | 'completed'
+    | 'cancelled'
+    | 'refunded'
   amount: number
+  images?: string[]
+  preferredPickupDate?: string | null
+  pickupScheduledAt?: string | null
+  pickedUpAt?: string | null
+  rejectionReason?: string | null
+  items?: Array<{
+    id: string
+    orderItemId: string
+    productId: string
+    quantity: number
+    reason: string
+    reasonDetail?: string | null
+    refundAmount: number
+    restockEligible: boolean
+  }>
+  refund?: {
+    id: string
+    refundNumber: string
+    status: string
+    amount: number
+    processedAt?: string | null
+  } | null
   createdAt: Date | string
+  updatedAt?: Date | string
 }
 
 export interface StoreSettings {
   storeName: string
   currency: string
   freeShippingThreshold: number
+  standardShippingCost?: number
+  expressShippingCost?: number
   supportEmail: string
   supportPhone: string
   officeAddress: string
+  features?: {
+    cod?: boolean
+    reviews?: boolean
+    wishlist?: boolean
+    guestCheckout?: boolean
+  }
 }

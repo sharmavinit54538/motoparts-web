@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Bike, BookmarkPlus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { BikeBrand } from '@/types'
-import { useGarageStore } from '@/store/useGarageStore'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import { addGarageBikeThunk, fetchBikeBrandsThunk } from '@/redux/slices/garageSlice'
 
 interface BikeSelectorProps {
   bikeBrands?: BikeBrand[]
@@ -15,23 +16,20 @@ interface BikeSelectorProps {
 
 export function BikeSelector({ bikeBrands: initialBikeBrands, compact = false, onSelect }: BikeSelectorProps) {
   const router = useRouter()
-  const addBike = useGarageStore((s) => s.addBike)
+  const dispatch = useAppDispatch()
+  const storeBikeBrands = useAppSelector((s) => s.garage.bikeBrands)
+  const bikeBrands = initialBikeBrands && initialBikeBrands.length > 0 ? initialBikeBrands : storeBikeBrands
 
-  const [bikeBrands, setBikeBrands] = useState<BikeBrand[]>(initialBikeBrands || [])
   const [brandId, setBrandId] = useState('')
   const [modelId, setModelId] = useState('')
   const [yearId, setYearId] = useState('')
   const [variantId, setVariantId] = useState('')
 
   useEffect(() => {
-    if (initialBikeBrands && initialBikeBrands.length > 0) return
-    fetch('/api/catalog/bikes')
-      .then((r) => r.json())
-      .then((d) => {
-        if (Array.isArray(d.bikeBrands)) setBikeBrands(d.bikeBrands)
-      })
-      .catch(() => undefined)
-  }, [initialBikeBrands])
+    if ((!initialBikeBrands || initialBikeBrands.length === 0) && storeBikeBrands.length === 0) {
+      void dispatch(fetchBikeBrandsThunk(true))
+    }
+  }, [initialBikeBrands, storeBikeBrands.length, dispatch])
 
   const selectedBrand = bikeBrands.find((b) => b.id === brandId)
   const selectedModel = selectedBrand?.models.find((m) => m.id === modelId)
@@ -77,18 +75,24 @@ export function BikeSelector({ bikeBrands: initialBikeBrands, compact = false, o
       toast.error('Please select brand, model, year, and variant to save')
       return
     }
-    await addBike({
-      brandId: selectedBrand.id,
-      brandName: selectedBrand.name,
-      modelId: selectedModel.id,
-      modelName: selectedModel.name,
-      yearId: selectedYear.id,
-      year: selectedYear.year,
-      variantId: selectedVariant.id,
-      variantName: selectedVariant.name,
-      isPrimary: true,
-    })
-    toast.success(`Saved ${selectedBrand.name} ${selectedModel.name} to My Garage`)
+    try {
+      await dispatch(
+        addGarageBikeThunk({
+          brandId: selectedBrand.id,
+          brandName: selectedBrand.name,
+          modelId: selectedModel.id,
+          modelName: selectedModel.name,
+          yearId: selectedYear.id,
+          year: selectedYear.year,
+          variantId: selectedVariant.id,
+          variantName: selectedVariant.name,
+          isPrimary: true,
+        })
+      ).unwrap()
+      toast.success(`Saved ${selectedBrand.name} ${selectedModel.name} to My Garage`)
+    } catch (err) {
+      toast.error(typeof err === 'string' ? err : 'Could not save motorcycle to garage')
+    }
   }
 
   return (

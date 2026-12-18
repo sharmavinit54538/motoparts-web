@@ -7,7 +7,8 @@ import { motion } from 'motion/react'
 import { ArrowRight, ShieldCheck, Wrench, Zap, Star, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { Brand, Category, Product, ProductReview } from '@/types'
-import { useSearchStore } from '@/store/useSearchStore'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import { submitContactInquiryThunk } from '@/redux/slices/storefrontSlice'
 import { CategoryCard } from '@/components/product/CategoryCard'
 import { ProductCard } from '@/components/product/ProductCard'
 import { QuickViewModal } from '@/components/product/QuickViewModal'
@@ -20,10 +21,11 @@ interface HomeClientProps {
 }
 
 export function HomeClient({ products, categories, brands, topReview }: HomeClientProps) {
+  const dispatch = useAppDispatch()
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
   const [newsletterEmail, setNewsletterEmail] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const recentlyViewedIds = useSearchStore((s) => s.recentlyViewedIds)
+  const recentlyViewedIds = useAppSelector((s) => s.catalog.recentlyViewedIds)
 
   const trendingProducts = products.filter((p) => p.isFeatured).slice(0, 4)
   const bestSellers = products.filter((p) => p.isBestSeller).slice(0, 4)
@@ -42,20 +44,18 @@ export function HomeClient({ products, categories, brands, topReview }: HomeClie
     }
     setSubmitting(true)
     try {
-      const res = await fetch('/api/newsletter', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: newsletterEmail }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        toast.error(data.error || 'Could not subscribe')
-        return
-      }
-      toast.success(data.message || 'Subscribed!')
+      await dispatch(
+        submitContactInquiryThunk({
+          name: newsletterEmail.split('@')[0] || 'Rider',
+          email: newsletterEmail.trim(),
+          subject: 'Newsletter Subscription',
+          message: 'Subscribed to Rider Deals & Restock Alerts.',
+        })
+      ).unwrap()
+      toast.success('Subscribed to MOTOPARTS rider alerts!')
       setNewsletterEmail('')
-    } catch {
-      toast.error('Network error while subscribing')
+    } catch (err) {
+      toast.error(typeof err === 'string' ? err : 'Could not subscribe')
     } finally {
       setSubmitting(false)
     }
@@ -259,7 +259,7 @@ export function HomeClient({ products, categories, brands, topReview }: HomeClie
             {brands.slice(0, 6).map((brand) => (
               <Link
                 key={brand.id}
-                href={`/brands/${brand.id}`}
+                href={`/brands/${brand.slug || brand.id}`}
                 className="card flex flex-col items-center justify-center border border-border p-4 text-center hover:border-primary"
               >
                 <p className="font-heading text-lg font-bold text-text-primary">{brand.name}</p>

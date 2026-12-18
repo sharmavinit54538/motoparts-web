@@ -5,7 +5,17 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { Trash2, Bookmark, Tag, ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
-import { useCartStore, calculateCartTotals } from '@/store/useCartStore'
+import { getErrorMessage } from '@/lib/api/config'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import {
+  applyCartCouponThunk,
+  calculateCartTotals,
+  moveSavedToCartThunk,
+  removeCartCouponThunk,
+  removeCartItemThunk,
+  saveForLaterThunk,
+  updateCartItemQtyThunk,
+} from '@/redux/slices/cartSlice'
 import { formatCurrency } from '@/lib/utils'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
@@ -13,17 +23,12 @@ import { QuantitySelector } from '@/components/ui/QuantitySelector'
 import { EmptyState } from '@/components/ui/EmptyState'
 
 export default function CartPage() {
-  const items = useCartStore((s) => s.items)
-  const savedForLater = useCartStore((s) => s.savedForLater)
-  const couponCode = useCartStore((s) => s.couponCode)
-  const freeShippingThreshold = useCartStore((s) => s.freeShippingThreshold)
-  const serverTotals = useCartStore((s) => s.totals)
-  const updateQuantity = useCartStore((s) => s.updateQuantity)
-  const removeItem = useCartStore((s) => s.removeItem)
-  const saveForLater = useCartStore((s) => s.saveForLater)
-  const moveToCart = useCartStore((s) => s.moveToCart)
-  const applyCoupon = useCartStore((s) => s.applyCoupon)
-  const removeCoupon = useCartStore((s) => s.removeCoupon)
+  const dispatch = useAppDispatch()
+  const items = useAppSelector((s) => s.cart.items)
+  const savedForLater = useAppSelector((s) => s.cart.savedForLater)
+  const couponCode = useAppSelector((s) => s.cart.couponCode)
+  const freeShippingThreshold = useAppSelector((s) => s.cart.freeShippingThreshold)
+  const serverTotals = useAppSelector((s) => s.cart.totals)
 
   const [couponInput, setCouponInput] = useState('')
   const { subtotal, discount, shipping, tax, total, itemCount } = calculateCartTotals(
@@ -34,9 +39,14 @@ export default function CartPage() {
 
   const handleApplyCoupon = async (e: React.FormEvent) => {
     e.preventDefault()
-    const res = await applyCoupon(couponInput)
-    if (res.ok) toast.success(res.message)
-    else toast.error(res.message)
+    if (!couponInput.trim()) return
+    try {
+      await dispatch(applyCartCouponThunk(couponInput.trim())).unwrap()
+      toast.success(`Coupon ${couponInput.trim().toUpperCase()} applied`)
+      setCouponInput('')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Invalid or inapplicable coupon code'))
+    }
   }
 
   return (
@@ -74,7 +84,7 @@ export default function CartPage() {
                   <div className="flex-1">
                     <p className="text-xs font-semibold text-text-secondary">{item.product.brandName}</p>
                     <Link
-                      href={`/products/${item.product.id}`}
+                      href={`/products/${item.product.slug || item.product.id}`}
                       className="font-medium text-text-primary hover:text-primary"
                     >
                       {item.product.name}
@@ -84,14 +94,20 @@ export default function CartPage() {
                       <QuantitySelector
                         value={item.quantity}
                         max={item.product.stock || 10}
-                        onChange={(q) => updateQuantity(item.productId, q)}
+                        onChange={(q) =>
+                          dispatch(updateCartItemQtyThunk({ productId: item.productId, quantity: q }))
+                        }
                         size="sm"
                       />
                       <button
                         type="button"
                         onClick={async () => {
-                          await saveForLater(item.productId)
-                          toast('Saved for later')
+                          try {
+                            await dispatch(saveForLaterThunk(item.productId)).unwrap()
+                            toast('Saved for later')
+                          } catch (err) {
+                            toast.error(getErrorMessage(err, 'Could not save for later'))
+                          }
                         }}
                         className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-primary"
                       >
@@ -99,7 +115,13 @@ export default function CartPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => removeItem(item.productId)}
+                        onClick={async () => {
+                          try {
+                            await dispatch(removeCartItemThunk(item.productId)).unwrap()
+                          } catch (err) {
+                            toast.error(getErrorMessage(err, 'Could not remove item'))
+                          }
+                        }}
                         className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-error"
                       >
                         <Trash2 className="h-3.5 w-3.5" /> Remove
@@ -143,7 +165,14 @@ export default function CartPage() {
                 {couponCode && (
                   <div className="flex items-center justify-between rounded bg-success/10 px-3 py-1.5 text-xs text-success">
                     <span>Applied: <strong>{couponCode}</strong></span>
-                    <button type="button" onClick={removeCoupon} className="underline">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await dispatch(removeCartCouponThunk())
+                        toast('Coupon removed')
+                      }}
+                      className="underline"
+                    >
                       Remove
                     </button>
                   </div>
@@ -202,9 +231,12 @@ export default function CartPage() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const res = await moveToCart(p.id)
-                      if (res.ok) toast.success('Moved to cart')
-                      else toast.error(res.error || 'Could not move item to cart')
+                      try {
+                        await dispatch(moveSavedToCartThunk(p.id)).unwrap()
+                        toast.success('Moved to cart')
+                      } catch (err) {
+                        toast.error(getErrorMessage(err, 'Could not move item to cart'))
+                      }
                     }}
                     className="btn-primary px-3 py-1.5 text-xs"
                   >

@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { StorefrontShell } from '@/components/layout/StorefrontShell'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
-import { getStoreSettings } from '@/lib/catalog-server'
+import { fetchServerPublicSettings } from '@/lib/api/server-catalog'
 
 export const dynamic = 'force-dynamic'
 
-export default function SupportPage() {
-  const settings = getStoreSettings()
+export default async function SupportPage() {
+  const settings = await fetchServerPublicSettings()
 
   return (
     <StorefrontShell>

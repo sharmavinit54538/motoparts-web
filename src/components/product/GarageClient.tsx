@@ -1,10 +1,18 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { Bike, CheckCircle2, Trash2, Star, ArrowRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { BikeBrand, Product } from '@/types'
-import { useGarageStore } from '@/store/useGarageStore'
+import { getErrorMessage } from '@/lib/api/config'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import {
+  fetchGarageCompatiblePartsThunk,
+  getPrimaryBikeFromList,
+  removeGarageBikeThunk,
+  setPrimaryGarageBikeThunk,
+} from '@/redux/slices/garageSlice'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { BikeSelector } from '@/components/product/BikeSelector'
 import { ProductCard } from '@/components/product/ProductCard'
@@ -17,15 +25,30 @@ export function GarageClient({
   bikeBrands: BikeBrand[]
   products: Product[]
 }) {
-  const bikes = useGarageStore((s) => s.bikes)
-  const removeBike = useGarageStore((s) => s.removeBike)
-  const setPrimaryBike = useGarageStore((s) => s.setPrimaryBike)
-  const primaryBike = bikes.find((b) => b.isPrimary) || bikes[0]
+  const dispatch = useAppDispatch()
+  const bikes = useAppSelector((s) => s.garage.bikes)
+  const serverCompatibleParts = useAppSelector((s) => s.garage.compatibleParts)
+  const user = useAppSelector((s) => s.auth.user)
+  const primaryBike = getPrimaryBikeFromList(bikes)
+
+  useEffect(() => {
+    if (user && primaryBike?.id) {
+      dispatch(fetchGarageCompatiblePartsThunk({ limit: 4 }))
+    }
+  }, [dispatch, user, primaryBike?.id])
 
   const compatibleParts = primaryBike
-    ? products
-        .filter((p) => p.compatibleBikes.some((b) => b.brandId === primaryBike.brandId))
-        .slice(0, 4)
+    ? serverCompatibleParts.length > 0
+      ? serverCompatibleParts.slice(0, 4)
+      : products
+          .filter(
+            (p) =>
+              p.isUniversalFit ||
+              p.compatibleBikes.some(
+                (b) => b.brandId === primaryBike.brandId || b.brandName === primaryBike.brandName
+              )
+          )
+          .slice(0, 4)
     : []
 
   return (
@@ -92,8 +115,12 @@ export function GarageClient({
                   <button
                     type="button"
                     onClick={async () => {
-                      await setPrimaryBike(bike.id)
-                      toast.success(`${bike.modelName} set as primary motorcycle`)
+                      try {
+                        await dispatch(setPrimaryGarageBikeThunk(bike.id)).unwrap()
+                        toast.success(`${bike.modelName} set as primary motorcycle`)
+                      } catch (err) {
+                        toast.error(getErrorMessage(err, 'Could not set primary motorcycle'))
+                      }
                     }}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                   >
@@ -110,8 +137,12 @@ export function GarageClient({
                 <button
                   type="button"
                   onClick={async () => {
-                    await removeBike(bike.id)
-                    toast('Motorcycle removed from garage')
+                    try {
+                      await dispatch(removeGarageBikeThunk(bike.id)).unwrap()
+                      toast('Motorcycle removed from garage')
+                    } catch (err) {
+                      toast.error(getErrorMessage(err, 'Could not remove motorcycle'))
+                    }
                   }}
                   className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-error"
                 >

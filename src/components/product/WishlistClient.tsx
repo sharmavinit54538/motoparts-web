@@ -1,15 +1,35 @@
 'use client'
 
+import { toast } from 'sonner'
 import { Product } from '@/types'
-import { useWishlistStore } from '@/store/useWishlistStore'
+import { getErrorMessage } from '@/lib/api/config'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import { clearWishlistThunk } from '@/redux/slices/wishlistSlice'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { ProductCard } from '@/components/product/ProductCard'
 import { EmptyState } from '@/components/ui/EmptyState'
 
 export function WishlistClient({ products }: { products: Product[] }) {
-  const productIds = useWishlistStore((s) => s.productIds)
-  const clearWishlist = useWishlistStore((s) => s.clearWishlist)
-  const items = products.filter((p) => productIds.includes(p.id))
+  const dispatch = useAppDispatch()
+  const productIds = useAppSelector((s) => s.wishlist.productIds)
+  const wishlistItems = useAppSelector((s) => s.wishlist.items)
+
+  const items = productIds
+    .map(
+      (id) =>
+        wishlistItems.find((w) => w.productId === id)?.product ||
+        products.find((p) => p.id === id)
+    )
+    .filter((p): p is Product => Boolean(p))
+
+  const handleClear = async () => {
+    try {
+      await dispatch(clearWishlistThunk()).unwrap()
+      toast('Wishlist cleared')
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Could not clear wishlist'))
+    }
+  }
 
   return (
     <div className="container-main py-8 md:py-10">
@@ -24,7 +44,7 @@ export function WishlistClient({ products }: { products: Product[] }) {
           </p>
         </div>
         {items.length > 0 && (
-          <button type="button" onClick={() => clearWishlist()} className="btn-outline text-xs">
+          <button type="button" onClick={handleClear} className="btn-outline text-xs">
             Clear Wishlist
           </button>
         )}

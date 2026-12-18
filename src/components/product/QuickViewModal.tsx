@@ -5,9 +5,10 @@ import Link from 'next/link'
 import { X, ShoppingCart, Heart, ExternalLink } from 'lucide-react'
 import { toast } from 'sonner'
 import { Product } from '@/types'
-import { useCartStore } from '@/store/useCartStore'
-import { useWishlistStore } from '@/store/useWishlistStore'
-import { useGarageStore, getPrimaryBikeFromList } from '@/store/useGarageStore'
+import { useAppDispatch, useAppSelector } from '@/redux/hooks'
+import { addToCartThunk } from '@/redux/slices/cartSlice'
+import { toggleWishlistThunk } from '@/redux/slices/wishlistSlice'
+import { getPrimaryBikeFromList } from '@/redux/slices/garageSlice'
 import { PriceDisplay } from '@/components/ui/PriceDisplay'
 import { RatingDisplay } from '@/components/ui/RatingDisplay'
 import { CompatibilityIndicator } from '@/components/ui/CompatibilityIndicator'
@@ -18,16 +19,16 @@ interface QuickViewModalProps {
 }
 
 export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
-  const addItem = useCartStore((s) => s.addItem)
-  const productIds = useWishlistStore((s) => s.productIds)
-  const toggleWishlist = useWishlistStore((s) => s.toggleWishlist)
-  const bikes = useGarageStore((s) => s.bikes)
+  const dispatch = useAppDispatch()
+  const productIds = useAppSelector((s) => s.wishlist.productIds)
+  const bikes = useAppSelector((s) => s.garage.bikes)
   const primaryBike = getPrimaryBikeFromList(bikes)
 
   if (!product) return null
 
   const wishlisted = productIds.includes(product.id)
   const compatibilityStatus = (() => {
+    if (product.isUniversalFit) return 'confirmed' as const
     if (!primaryBike) return 'unverified' as const
     const match = product.compatibleBikes.find(
       (b) => b.brandId === primaryBike.brandId && b.modelId === primaryBike.modelId
@@ -50,7 +51,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
         <div className="grid grid-cols-1 md:grid-cols-2">
           <div className="relative aspect-square bg-light">
             <Image
-              src={product.images[0]}
+              src={product.images[0] || '/images/engine.svg'}
               alt={product.name}
               fill
               sizes="(max-width: 768px) 100vw, 336px"
@@ -90,12 +91,12 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                   type="button"
                   disabled={product.stock <= 0}
                   onClick={async () => {
-                    const res = await addItem(product, 1)
-                    if (res.ok) {
+                    try {
+                      await dispatch(addToCartThunk({ productId: product.id, quantity: 1 })).unwrap()
                       toast.success(`Added ${product.name} to cart`)
                       onClose()
-                    } else {
-                      toast.error(res.error || 'Failed to add to cart')
+                    } catch (err) {
+                      toast.error(typeof err === 'string' ? err : 'Failed to add to cart')
                     }
                   }}
                   className="btn-primary flex-1"
@@ -106,8 +107,12 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                 <button
                   type="button"
                   onClick={async () => {
-                    const added = await toggleWishlist(product.id)
-                    toast(added ? 'Saved to wishlist' : 'Removed from wishlist')
+                    try {
+                      const res = await dispatch(toggleWishlistThunk(product.id)).unwrap()
+                      toast(res.added ? 'Saved to wishlist' : 'Removed from wishlist')
+                    } catch {
+                      toast.error('Could not update wishlist')
+                    }
                   }}
                   aria-label="Wishlist"
                   className="btn-outline px-3"
@@ -116,7 +121,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                 </button>
               </div>
               <Link
-                href={`/products/${product.id}`}
+                href={`/products/${product.slug || product.id}`}
                 onClick={onClose}
                 className="flex items-center justify-center gap-1.5 text-xs font-medium text-primary hover:underline"
               >
